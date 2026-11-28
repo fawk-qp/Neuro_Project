@@ -35,7 +35,7 @@
 
 ```bash
 # 1. Клонирование репозитория
-git clone https://github.com/fawk-ux/neuro-project.git
+git clone https://github.com/fawk-qp/Neuro_Project.git
 cd neuro-project
 
 # 2. Запуск контейнеров в фоновом режиме
@@ -54,7 +54,7 @@ docker compose up -d --build
 
 ```bash
 # Клонирование репозитория
-git clone https://github.com/fawk-ux/neuro-project.git
+git clone https://github.com/fawk-qp/Neuro_Project.git
 cd neuro-project
 
 # Создание и активация виртуального окружения
@@ -109,7 +109,7 @@ streamlit run dashboard.py
 * [ ] Мобильное веб-приложение для быстрых экспресс-тестов
 
 ---
-👤 **Автор:** `fawk-ux` — научно-исследовательская работа в рамках программы **ITMO STARS**.  
+👤 **Автор:** `fawk-qp` — научно-исследовательская работа в рамках программы **ITMO STARS**.  
 📄 **Лицензия:** MIT License.
 
 > **Примечание:** Данное ПО предназначено исключительно для исследовательских целей. Не используйте для медицинской диагностики без соответствующей сертификации.

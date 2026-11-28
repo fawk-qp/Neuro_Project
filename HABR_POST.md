@@ -121,5 +121,5 @@ Inference	2 мс	5 мс
     Адаптивное обучение — корректировка темпа лекций по ЭЭГ
     Real-time pipeline — обработка потока 250 Гц онлайн
 
-* **GitHub:** [github.com/fawk-ux/neuro-project](https://github.com/fawk-ux/neuro-project)
+* **GitHub:** [github.com/fawk-qp/Neuro_Project](https://github.com/fawk-qp/Neuro_Project)
 * **Проект выполнен в рамках программы STARS, Университет ИТМО.**
