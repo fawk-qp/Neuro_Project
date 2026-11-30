@@ -247,14 +247,19 @@ def check_model_prediction(model_dir: Path = MODEL_DIR) -> CheckResult:
         import pandas as pd
 
         model = joblib.load(model_path)
+        scaler_path = model_dir / "scaler.pkl"
+        if not scaler_path.is_file():
+            return CheckResult(name, FAIL, f"missing {scaler_path.name}")
+        scaler = joblib.load(scaler_path)
+        if not hasattr(scaler, "transform"):
+            return CheckResult(name, FAIL, "loaded scaler has no transform method")
+
         features = pd.DataFrame(
             [[0.0] * len(feature_names)], columns=list(feature_names)
         )
+        scaled_features = scaler.transform(features)
         if metadata.get("best_model") == "LogisticRegression":
-            scaler_path = model_dir / "scaler.pkl"
-            if not scaler_path.is_file():
-                return CheckResult(name, FAIL, "missing scaler.pkl")
-            features = joblib.load(scaler_path).transform(features)
+            features = scaled_features
 
         if not hasattr(model, "predict"):
             return CheckResult(name, FAIL, "loaded artifact has no predict method")
@@ -286,7 +291,7 @@ def check_model_prediction(model_dir: Path = MODEL_DIR) -> CheckResult:
             name,
             PASS,
             f"{state} (confidence {confidence:.4f}, probability sum "
-            f"{probability_sum:.6f})",
+            f"{probability_sum:.6f}; model and scaler loaded)",
         )
     except Exception as error:  # noqa: BLE001 - checks must report, not crash
         return CheckResult(name, FAIL, f"{type(error).__name__}: {error}")
@@ -367,12 +372,20 @@ def check_api(api_url: str, timeout: float = 5.0) -> CheckResult:
         payload = response.json()
         if not isinstance(payload, dict):
             return CheckResult(name, FAIL, "health response is not a JSON object")
-        if "model_loaded" not in payload:
-            return CheckResult(name, FAIL, "health response has no model_loaded field")
+        status = payload.get("status")
+        if status != "active":
+            return CheckResult(
+                name, FAIL, f"status is {status!r}, expected 'active'"
+            )
+        model_loaded = payload.get("model_loaded")
+        if model_loaded in (None, "", "None"):
+            return CheckResult(
+                name, FAIL, "status is active but model_loaded is empty"
+            )
         return CheckResult(
             name,
             PASS,
-            f"{url} reports model {payload.get('model_loaded')!r}",
+            f"{url} status active, model {model_loaded!r}",
         )
     except Exception as error:  # noqa: BLE001 - checks must report, not crash
         return CheckResult(name, FAIL, f"{type(error).__name__}: {error}")

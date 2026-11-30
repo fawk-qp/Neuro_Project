@@ -37,6 +37,22 @@ class _FakeModel:
         return np.array([[0.2, 0.3, 0.5]])
 
 
+class _FakeScaler:
+    """Stand-in for the serialized scaler artifact."""
+
+    def transform(self, features: object) -> object:
+        return features
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int, payload: object) -> None:
+        self.status_code = status_code
+        self._payload = payload
+
+    def json(self) -> object:
+        return self._payload
+
+
 def _write_metadata(model_dir: Path, feature_count: int = 989) -> None:
     metadata = {
         "best_model": "FakeModel",
@@ -143,10 +159,45 @@ class QuickCheckCheckTests(unittest.TestCase):
             model_dir = Path(directory)
             _write_metadata(model_dir)
             joblib.dump(_FakeModel(), model_dir / "model.pkl")
+            joblib.dump(_FakeScaler(), model_dir / "scaler.pkl")
             result = quick_check.check_model_prediction(model_dir)
 
         self.assertEqual(result.status, "PASS", msg=result.detail)
         self.assertIn("Mental Fatigue", result.detail)
+
+    def test_prediction_check_requires_scaler_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            model_dir = Path(directory)
+            _write_metadata(model_dir)
+            joblib.dump(_FakeModel(), model_dir / "model.pkl")
+            result = quick_check.check_model_prediction(model_dir)
+
+        self.assertEqual(result.status, "FAIL")
+        self.assertIn("scaler.pkl", result.detail)
+
+    def test_api_check_requires_active_status(self) -> None:
+        response = _FakeResponse(
+            200, {"status": "active", "model_loaded": "XGBoost"}
+        )
+        with mock.patch("requests.get", return_value=response):
+            result = quick_check.check_api("http://api.test")
+
+        self.assertEqual(result.status, "PASS", msg=result.detail)
+        self.assertIn("active", result.detail)
+
+    def test_api_check_rejects_degraded_status(self) -> None:
+        response = _FakeResponse(
+            200,
+            {
+                "status": "degraded (model missing)",
+                "model_loaded": "None",
+            },
+        )
+        with mock.patch("requests.get", return_value=response):
+            result = quick_check.check_api("http://api.test")
+
+        self.assertEqual(result.status, "FAIL")
+        self.assertIn("degraded", result.detail)
 
     def test_prediction_check_fails_without_model(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

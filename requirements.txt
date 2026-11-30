@@ -1,11 +1,11 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-# Core data & ML (ограничиваем numpy < 2.0.0 для стабильности shap и mne)
-numpy>=1.24.0,<2.0.0
+# Core data & ML (NumPy 2.x matches the exported model/scaler artifacts)
+numpy>=2.0,<3.0
 pandas>=2.0.0
 scikit-learn>=1.3.0
 scipy>=1.11.0
-xgboost>=2.0
+xgboost>=3.3,<3.4
 joblib>=1.3
 
 # Deep Learning (CPU-версия)
