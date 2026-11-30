@@ -6,47 +6,47 @@ from scipy import signal
 from typing import Any
 
 class EEGInterpreter:
-    """Класс для генерации клинических отчетов на основе классификации состояния."""
+    """Generate clinical reports for classified mental states."""
 
     @staticmethod
     def get_clinical_report(state: str) -> dict[str, Any]:
         reports = {
             'Relax/Neutral': {
-                "status_ru": "Стабильное бодрствование (Релаксация / Нейтральное состояние)",
+                "status_ru": "Stable wakefulness (Relaxation / Neutral state)",
                 "color": "normal",
-                "summary": "Наблюдается нормализация альфа-ритма. Признаки психоэмоционального напряжения или утомления отсутствуют.",
+                "summary": "Alpha rhythm is normalized. There are no signs of psycho-emotional tension or fatigue.",
                 "recommendations": [
-                    "Текущее функциональное состояние оптимально для выполнения аналитической работы.",
-                    "Рекомендуется поддерживать текущий темп деятельности.",
-                    "Проведение планового перерыва допускается через 60–90 минут."
+                    "The current functional state is optimal for analytical work.",
+                    "Maintaining the current pace of activity is recommended.",
+                    "A scheduled break is acceptable in 60–90 minutes."
                 ]
             },
             'Concentration': {
-                "status_ru": "Активное бодрствование (Высокая концентрация)",
+                "status_ru": "Active wakefulness (High concentration)",
                 "color": "focus",
-                "summary": "Выраженная депрессия альфа-ритма с доминированием бета-активности.",
+                "summary": "Marked alpha-rhythm depression with dominant beta activity.",
                 "recommendations": [
-                    "Состояние характеризуется максимальной продуктивностью оператора.",
-                    "Во избежание преждевременного истощения ресурсов внимания рекомендуется ограничить внешние раздражители.",
-                    "Оптимальное время работы: 40–50 минут."
+                    "This state is characterized by maximum operator productivity.",
+                    "To avoid premature depletion of attentional resources, limit external distractions.",
+                    "Optimal working time: 40–50 minutes."
                 ]
             },
             'Mental Fatigue': {
-                "status_ru": "Выраженное умственное утомление (Астенизация)",
+                "status_ru": "Pronounced mental fatigue (Asthenia)",
                 "color": "fatigue",
-                "summary": "Регистрируется дезорганизация основных корковых ритмов, увеличение медленноволновой активности.",
+                "summary": "Disorganization of the main cortical rhythms is recorded, with increased slow-wave activity.",
                 "recommendations": [
-                    "Рекомендована немедленная приостановка напряженной когнитивной деятельности.",
-                    "Необходимо провести сеанс сенсорной разгрузки длительностью 15 минут.",
-                    "Рекомендуется легкая физическая разминка."
+                    "An immediate pause in demanding cognitive activity is recommended.",
+                    "A 15-minute sensory-rest session is required.",
+                    "Light physical exercise is recommended."
                 ]
             }
         }
         return reports.get(state, {
-            "status_ru": "Неопределенный статус",
+            "status_ru": "Undetermined status",
             "color": "neutral",
-            "summary": "Недостаточно данных.",
-            "recommendations": ["Проведите повторный сеанс."]
+            "summary": "Insufficient data.",
+            "recommendations": ["Run another session."]
         })
 
 
