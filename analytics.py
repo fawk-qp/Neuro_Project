@@ -54,7 +54,7 @@ class EEGRhythmAnalyzer:
     """Анализатор спектральной мощности ЭЭГ-ритмов."""
 
     RHYTHMS: dict[str, tuple[float, float]] = {
-        'delta': (0.5, 4.0),
+        'delta': (0.5, 4.0),    
         'theta': (4.0, 8.0),
         'alpha': (8.0, 13.0),
         'beta': (13.0, 30.0),
