@@ -25,7 +25,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Compile check
-        run: python -m compileall -q analytics.py api.py dashboard.py neuro_project.py neuro_project_v2.py
+        run: python -m compileall -q analytics.py api.py dashboard.py neuro_project.py neuro_project_v2.py quick_check.py tests
 
       - name: Import smoke test
         run: |
@@ -33,3 +33,9 @@ jobs:
           import analytics
           print("analytics import ok:", hasattr(analytics, "EEGInterpreter"))
           EOF
+
+      - name: Quick check (offline)
+        run: python -B quick_check.py
+
+      - name: Unit tests
+        run: python -B -m unittest discover -s tests -v

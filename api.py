@@ -36,20 +36,20 @@ def load_artifacts():
     
     if os.path.exists(MODEL_PATH):
         model = joblib.load(MODEL_PATH)
-        print(f"✅ Loaded ML model from {MODEL_PATH}")
+        print(f"[OK] Loaded ML model from {MODEL_PATH}")
     else:
-        print(f"⚠️ Model not found at {MODEL_PATH}. Run neuro_project_v2.py first.")
+        print(f"[WARN] Model not found at {MODEL_PATH}. Run neuro_project_v2.py first.")
 
     if os.path.exists(SCALER_PATH):
         scaler = joblib.load(SCALER_PATH)
-        print(f"✅ Loaded Scaler from {SCALER_PATH}")
+        print(f"[OK] Loaded scaler from {SCALER_PATH}")
 
     if os.path.exists(META_PATH):
         with open(META_PATH, "r", encoding="utf-8") as f:
             meta = json.load(f)
             FEATURE_NAMES = meta.get("feature_names", [])
             TARGET_NAMES = meta.get("target_names", TARGET_NAMES)
-            print(f"✅ Loaded Metadata ({len(FEATURE_NAMES)} features expected)")
+            print(f"[OK] Loaded metadata ({len(FEATURE_NAMES)} features expected)")
 
 
 class EEGFeaturesInput(BaseModel):

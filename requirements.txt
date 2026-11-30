@@ -5,6 +5,8 @@ numpy>=1.24.0,<2.0.0
 pandas>=2.0.0
 scikit-learn>=1.3.0
 scipy>=1.11.0
+xgboost>=2.0
+joblib>=1.3
 
 # Deep Learning (CPU-версия)
 torch>=2.0.0
@@ -14,8 +16,8 @@ torchvision>=0.15.0
 fastapi>=0.100.0
 uvicorn[standard]>=0.23.0
 
-# Dashboard
-streamlit>=1.28.0
+# Dashboard (1.49+ supports width="stretch" for buttons and dataframes)
+streamlit>=1.49.0
 
 # Visualization
 matplotlib>=3.7.0
