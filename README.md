@@ -4,6 +4,7 @@
 > **Зачем:** мониторинг функционального состояния операторов и когнитивной нагрузки без медицинской диагностики — исследовательский инструмент ITMO STARS.
 > **Как запустить:** `docker compose up -d --build` (или `start.bat` локально) → дашборд http://localhost:8501, API http://localhost:8000/docs.
 
+![CI](https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=flat&logo=fastapi&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.25+-FF4B4B?style=flat&logo=streamlit&logoColor=white)
