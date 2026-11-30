@@ -24,7 +24,7 @@ raw AF3/F3/FC5/T7 channels, dataset metrics, and the rendered EEG plot.*
   - **CSV dataset** - loads the bundled `mental-state.csv`, or a user-uploaded
     CSV, and displays the engineered feature table.
   - **Synthetic EEG sandbox** - generates a reproducible four-channel raw EEG
-    capture entirely in the browser session, with no network dependency.
+    capture in the Streamlit Python process, with no network dependency.
 - **Signal and feature inspection** - data preview, dataset metrics, raw channel
   line plot for synthetic captures, and grouped feature exploration for CSV
   data.
@@ -50,8 +50,12 @@ segment from a seed:
 | Mental state | `relax` (label 0), `concentration` (1), `fatigue` (2) | `relax` |
 | Duration | 2-10 seconds | 4 s |
 | Sampling rate | 64-256 Hz | 128 Hz |
-| Additive noise | 0.0-0.5 of per-channel RMS | 0.25 |
+| Additive noise | Dashboard: 0.0-0.5 of per-channel RMS; generator: 0.0-10.0 | 0.25 |
 | Seed | `numpy.random.default_rng` seed | 42 |
+
+The generator accepts noise fractions up to `analytics.MAX_NOISE = 10.0` and
+raises `ValueError` above that bound; the dashboard slider deliberately exposes
+only the narrower 0.0-0.5 range.
 
 Each state uses a different band-amplitude profile. For example, relax
 emphasises the 10 Hz alpha band, while concentration emphasises the 20 Hz beta
@@ -168,8 +172,10 @@ This is the mode used for the screenshot above. It does not require the API.
 3. Inspect the feature preview and grouped feature plots in **Signal
    distribution**.
 4. Open **State classification** and press **Run classification**. The
-   dashboard samples one row, drops `Label`, pads or truncates the vector to
-   exactly 989 features, and calls the API.
+   dashboard samples one row, drops `Label`, and pads or truncates the vector to
+   exactly 989 features before calling the API. The bundled CSV has 988 numeric
+   features; the missing final model feature, `spectral_entropy`, is appended as
+   `0.0` by that padding step.
 5. Open **Spectral analysis** and press **Compute rhythms** to calculate band
    power for every numeric channel.
 
@@ -193,8 +199,14 @@ parameters produce identical samples.
 ## FastAPI service
 
 The service loads `models/model.pkl`, `models/scaler.pkl`, and
-`models/model_meta.json` at startup. If an artifact is missing, `/` reports a
-degraded status and `/predict` returns HTTP 503.
+`models/model_meta.json` at startup when they are present. Only `model.pkl` is
+required for inference: if it is missing, `GET /` reports
+`degraded (model missing)` and `POST /predict` returns HTTP 503. The other
+artifacts are optional. The scaler is applied only when the metadata records
+`LogisticRegression` as the best model; if it is absent, LogisticRegression
+inference runs on unscaled features. Without `model_meta.json`, the service has
+no expected feature names, so it skips feature-count and order validation and
+uses the built-in target names.
 
 ### `GET /`
 
@@ -309,10 +321,12 @@ brainwave mental state dataset described by Jordan J. Bird et al. (IEEE 2018).
 | 2 | Mental Fatigue |
 
 The bundled CSV has no subject column, so `neuro_project_v2.py` falls back to
-5-fold `StratifiedKFold`. If a subject column is present, the script uses
-subject-wise grouping (`StratifiedGroupKFold` or `GroupKFold`) to reduce
-identity leakage. The recorded XGBoost cross-validation accuracy in
-`models/model_meta.json` is **98.06%**:
+5-fold `StratifiedKFold`. Subject-wise grouping (`StratifiedGroupKFold` or
+`GroupKFold`) is used only when a subject column is present with more than five
+distinct subjects; that reduces identity leakage. The CSV's 988 numeric
+features are one short of the model's 989 inputs, so the dashboard pads the
+vector with `0.0` for the model's final `spectral_entropy` feature. The recorded
+XGBoost cross-validation accuracy in `models/model_meta.json` is **98.06%**:
 
 | Metric | Value | Source |
 | :--- | :--- | :--- |

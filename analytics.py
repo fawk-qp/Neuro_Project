@@ -143,6 +143,10 @@ SYNTHETIC_STATE_LABELS: dict[str, int] = {
     "concentration": 1,
     "fatigue": 2,
 }
+# Upper bound for the additive-noise fraction. Beyond this value the scaled
+# white noise dominates the microvolt-scale signal and can overflow float64,
+# breaking the documented finite-output contract.
+MAX_NOISE: float = 10.0
 
 # Band centre frequencies and per-state peak amplitudes in microvolts.
 SYNTHETIC_BAND_FREQUENCIES: dict[str, float] = {
@@ -186,7 +190,8 @@ def generate_synthetic_eeg(
     noise:
         Standard deviation of additive white Gaussian noise, expressed as a
         fraction of the clean per-channel signal RMS. Must be finite and
-        non-negative.
+        between 0 and ``MAX_NOISE`` (10.0) inclusive. The upper bound keeps
+        the output finite in float64 arithmetic.
     seed:
         Integer seed for ``numpy.random.default_rng``.
 
@@ -220,6 +225,8 @@ def generate_synthetic_eeg(
     noise_value = float(noise)
     if noise_value < 0.0:
         raise ValueError("noise must be non-negative")
+    if noise_value > MAX_NOISE:
+        raise ValueError(f"noise must be at most {MAX_NOISE:g}")
 
     if not isinstance(seed, (int, np.integer)) or isinstance(seed, bool):
         raise ValueError("seed must be an integer")

@@ -148,6 +148,22 @@ class SyntheticEEGTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.generate(noise=noise)
 
+    def test_noise_above_maximum_raises_value_error(self) -> None:
+        for noise in (analytics.MAX_NOISE + 0.01, 100.0, 1e308):
+            with self.subTest(noise=noise):
+                with self.assertRaises(ValueError):
+                    self.generate(noise=noise)
+
+    def test_maximum_noise_is_accepted_and_finite(self) -> None:
+        df = self.generate(noise=analytics.MAX_NOISE, seed=13)
+        self.assertEqual(df.shape, (512, 5))
+        for channel in CHANNELS:
+            values = df[channel].to_numpy()
+            self.assertTrue(
+                np.all(np.isfinite(values)),
+                msg=f"{channel} is not finite at MAX_NOISE",
+            )
+
     def test_noninteger_seed_raises_value_error(self) -> None:
         for seed in (1.5, "42", None):
             with self.subTest(seed=seed):
