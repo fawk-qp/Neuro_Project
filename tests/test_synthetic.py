@@ -31,6 +31,12 @@ class SyntheticEEGTests(unittest.TestCase):
             powers[name] = float(np.mean(per_channel))
         return powers
 
+    def high_frequency_power(self, series: pd.Series, fs: int) -> float:
+        """Power in 30-60 Hz, where the clean synthetic signal has no peaks."""
+        return analytics.EEGRhythmAnalyzer.bandpower(
+            series.to_numpy(), fs, 30.0, 60.0
+        )
+
     def test_repeated_seed_is_deterministic(self) -> None:
         first = self.generate(seed=7)
         second = self.generate(seed=7)
@@ -147,6 +153,73 @@ class SyntheticEEGTests(unittest.TestCase):
             with self.subTest(seed=seed):
                 with self.assertRaises(ValueError):
                     self.generate(seed=seed)
+
+    def test_positive_noise_changes_every_channel(self) -> None:
+        clean = self.generate(noise=0.0, seed=3)
+        noisy = self.generate(noise=0.25, seed=3)
+        for channel in CHANNELS:
+            residual = noisy[channel].to_numpy() - clean[channel].to_numpy()
+            residual_rms = float(np.sqrt(np.mean(np.square(residual))))
+            self.assertGreater(
+                residual_rms,
+                0.5,
+                msg=f"{channel} was unchanged by positive noise",
+            )
+            self.assertFalse(
+                np.allclose(clean[channel].to_numpy(), noisy[channel].to_numpy()),
+                msg=f"{channel} matches the clean signal",
+            )
+
+    def test_positive_noise_adds_high_frequency_power(self) -> None:
+        clean = self.generate(noise=0.0, seed=3)
+        noisy = self.generate(noise=0.25, seed=3)
+        louder = self.generate(noise=0.5, seed=3)
+        for channel in CHANNELS:
+            clean_power = self.high_frequency_power(clean[channel], fs=128)
+            noisy_power = self.high_frequency_power(noisy[channel], fs=128)
+            louder_power = self.high_frequency_power(louder[channel], fs=128)
+            self.assertLess(
+                clean_power,
+                1e-3,
+                msg=f"{channel} already has high-frequency power without noise",
+            )
+            self.assertGreater(
+                noisy_power,
+                0.5,
+                msg=f"{channel} gained no high-frequency power from noise",
+            )
+            self.assertGreater(
+                noisy_power,
+                clean_power * 100.0,
+                msg=f"{channel} high-frequency power did not increase enough",
+            )
+            self.assertGreater(
+                louder_power,
+                noisy_power * 2.0,
+                msg=f"{channel} high-frequency power did not scale with noise",
+            )
+
+    def test_state_dominance_survives_high_but_reasonable_noise(self) -> None:
+        for state in STATE_LABELS:
+            with self.subTest(state=state):
+                df = self.generate(state=state, noise=0.75, seed=5)
+                powers = self.mean_band_power(df, fs=128)
+                slow = powers["theta"] + powers["delta"]
+                if state == "relax":
+                    self.assertGreater(powers["alpha"], powers["beta"], msg=str(powers))
+                    self.assertGreater(powers["alpha"], slow, msg=str(powers))
+                elif state == "concentration":
+                    self.assertGreater(
+                        powers["beta"],
+                        powers["alpha"] + powers["theta"] + powers["delta"],
+                        msg=str(powers),
+                    )
+                else:
+                    self.assertGreater(
+                        slow,
+                        powers["alpha"] + powers["beta"],
+                        msg=str(powers),
+                    )
 
     def test_zero_noise_is_supported_and_deterministic(self) -> None:
         first = self.generate(noise=0.0, seed=11)
