@@ -1,5 +1,9 @@
 # 🧠 EEG Brainwave Dataset: Mental State Analysis
 
+> **Что это:** программный комплекс для классификации ментального состояния (Relax / Concentration / Mental Fatigue) по данным ЭЭГ в реальном времени.
+> **Зачем:** мониторинг функционального состояния операторов и когнитивной нагрузки без медицинской диагностики — исследовательский инструмент ITMO STARS.
+> **Как запустить:** `docker compose up -d --build` (или `start.bat` локально) → дашборд http://localhost:8501, API http://localhost:8000/docs.
+
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=flat&logo=fastapi&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.25+-FF4B4B?style=flat&logo=streamlit&logoColor=white)
@@ -95,10 +99,25 @@ streamlit run dashboard.py
 
 ---
 
+## 📈 Метрики качества
+
+| Эксперимент | Метод валидации | Accuracy | F1-macro | Источник |
+| :--- | :--- | :--- | :--- | :--- |
+| Классические ML на агрегированных фичах | `train_test_split` (stratified) | ~72.3% | 0.71 | `HABR_POST.md` |
+| То же + корректное разделение по испытуемым | subject-wise split | ~81.4% | 0.80 | `HABR_POST.md` |
+| Финальный пайплайн (`neuro_project_v2.py`) | `StratifiedGroupKFold` / `GroupKFold`, 5 фолдов | **98.06%** (XGBoost, CV) | — | `models/model_meta.json` |
+
+> Честная оговорка: при наивном `train_test_split` точность завышена (~89%), потому что записи одного испытуемого коррелированы. Subject-wise разбиение опускает её до реальных ~81%. В `neuro_project_v2.py` колонка испытуемого определяется автоматически; если в CSV её нет (как в текущем `mental-state.csv` — только `Label`), используется `StratifiedKFold`.
+
+---
+
 ## 🔬 Научная составляющая
 * **EEG-2D-CNN:** Архитектура свёрточной нейросети для анализа пространственно-временной структуры ЭЭГ-сигналов.
-* **Subject-wise GroupKFold:** Исключение data leakage за счёт кросс-валидации по новым испытуемым.
+* **Subject-wise GroupKFold:** Исключение data leakage за счёт кросс-валидации по новым испытуемым (при наличии колонки субъекта; иначе — `StratifiedKFold`).
 * **SHAP + Clinical Report:** Локальная интерпретация вкладов признаков и автоматическое формирование клинического резюме.
+
+### 📸 Скриншоты
+Пайплайн-артефакты лежат в `output/` (`01_eda_overview.png` … `06_shap_summary.png`). Скриншот веб-дашборда пока отсутствует — положите его в `docs/screenshots/dashboard.png` и добавьте в этот раздел.
 
 ---
 
