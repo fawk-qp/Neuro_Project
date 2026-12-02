@@ -1,22 +1,38 @@
-# EEG Mental State Classification
+<p align="center">
+  <img src="./docs/assets/banner.svg" alt="Neuro_Project — EEG Mental State Classification" width="100%" />
+</p>
 
-![CI](https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml/badge.svg)
-![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=flat&logo=fastapi&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.49+-FF4B4B?style=flat&logo=streamlit&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat&logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
+<p align="center">
+  <a href="https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/fawk-qp/Neuro_Project/ci.yml?branch=main&style=flat-square&label=CI&labelColor=090B10&color=34D399" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.14-090B10?style=flat-square&labelColor=00F0FF&logo=python&logoColor=090B10" alt="Python 3.14" />
+  <img src="https://img.shields.io/badge/XGBoost-98.06%25%20CV-090B10?style=flat-square&labelColor=8B5CF6" alt="XGBoost 98.06% CV" />
+  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-090B10?style=flat-square&labelColor=FF2A85&logo=fastapi&logoColor=FFFFFF" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Streamlit-1.49%2B-090B10?style=flat-square&labelColor=E2E8F0&logo=streamlit&logoColor=090B10" alt="Streamlit" />
+  <img src="https://img.shields.io/badge/Docker-Compose-090B10?style=flat-square&labelColor=00F0FF&logo=docker&logoColor=090B10" alt="Docker Compose" />
+  <img src="https://img.shields.io/badge/License-MIT-090B10?style=flat-square&labelColor=34D399" alt="MIT License" />
+</p>
 
-Research software for EEG-based mental state classification, spectral rhythm
-analysis, and interactive inspection of synthetic EEG captures. The project is
-an ITMO Stars research prototype and is **not** a medical diagnostic system.
+<p align="center">
+  <strong>EEG Mental State Classification</strong> · Research software for EEG-based mental state classification, Welch spectral rhythm analysis, and interactive inspection of synthetic EEG captures (ITMO Stars research prototype — <strong>not</strong> a medical diagnostic system).
+</p>
 
-![Synthetic EEG analytics dashboard](docs/screenshots/dashboard.png)
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
-*Streamlit dashboard running the deterministic synthetic sandbox (`?demo=1`):
-raw AF3/F3/FC5/T7 channels, dataset metrics, and the rendered EEG plot.*
+## Live Dashboard Preview
 
----
+<p align="center">
+  <img src="./docs/screenshots/dashboard.png" alt="Synthetic EEG analytics dashboard" width="100%" />
+</p>
+
+<p align="center">
+  <em>Streamlit dashboard running the deterministic synthetic sandbox (<code>?demo=1</code>): raw AF3/F3/FC5/T7 channels, dataset metrics, and the rendered EEG plot.</em>
+</p>
+
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
 ## What is implemented
 
@@ -68,7 +84,9 @@ EEG channels. The dashboard explains this in the classification tab instead of
 sending incompatible data to the model. Classification is available only for
 the CSV source.
 
----
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
 ## Architecture
 
@@ -254,7 +272,9 @@ Example response:
 The values above are illustrative. Run the endpoint with a real feature vector
 to obtain actual probabilities.
 
----
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
 ## Verification
 
@@ -389,10 +409,12 @@ The script reads `mental-state.csv`, writes `models/model.pkl`,
 - The bundled dataset does not include subject identifiers, which limits
   subject-wise evaluation unless an augmented CSV is supplied.
 
----
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
 
 ## License
 
 MIT License. See [LICENSE](LICENSE).
 
-**Author:** `fawk-qp`, ITMO Stars research project.
+**Author:** Radim ([`@fawk-qp`](https://github.com/fawk-qp)), ITMO Stars research project.
