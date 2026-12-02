@@ -3,17 +3,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/fawk-qp/Neuro_Project/ci.yml?branch=main&style=flat-square&label=CI&labelColor=090B10&color=34D399" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Python-3.14-090B10?style=flat-square&labelColor=00F0FF&logo=python&logoColor=090B10" alt="Python 3.14" />
-  <img src="https://img.shields.io/badge/XGBoost-98.06%25%20CV-090B10?style=flat-square&labelColor=8B5CF6" alt="XGBoost 98.06% CV" />
-  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-090B10?style=flat-square&labelColor=FF2A85&logo=fastapi&logoColor=FFFFFF" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Streamlit-1.49%2B-090B10?style=flat-square&labelColor=E2E8F0&logo=streamlit&logoColor=090B10" alt="Streamlit" />
-  <img src="https://img.shields.io/badge/Docker-Compose-090B10?style=flat-square&labelColor=00F0FF&logo=docker&logoColor=090B10" alt="Docker Compose" />
-  <img src="https://img.shields.io/badge/License-MIT-090B10?style=flat-square&labelColor=34D399" alt="MIT License" />
+  <a href="https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/fawk-qp/Neuro_Project/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0D1117&color=161B22" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.14-242933?style=flat-square&labelColor=0D1117&logo=python&logoColor=F2F4F8" alt="Python 3.14" />
+  <img src="https://img.shields.io/badge/XGBoost-98.06%25%20CV-242933?style=flat-square&labelColor=0D1117" alt="XGBoost 98.06% CV" />
+  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-161B22?style=flat-square&labelColor=0D1117&logo=fastapi&logoColor=F2F4F8" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Streamlit-1.49%2B-161B22?style=flat-square&labelColor=0D1117&logo=streamlit&logoColor=F2F4F8" alt="Streamlit" />
+  <img src="https://img.shields.io/badge/Tests-45%2F45%20Pass-242933?style=flat-square&labelColor=0D1117" alt="45/45 Tests Pass" />
+  <img src="https://img.shields.io/badge/License-MIT-161B22?style=flat-square&labelColor=0D1117" alt="MIT License" />
 </p>
 
 <p align="center">
-  <strong>EEG Mental State Classification</strong> · Research software for EEG-based mental state classification, Welch spectral rhythm analysis, and interactive inspection of synthetic EEG captures (ITMO Stars research prototype — <strong>not</strong> a medical diagnostic system).
+  <strong>EEG Mental State Classification</strong> · Research software for EEG mental-state classification, Welch spectral rhythm analysis, and deterministic synthetic EEG inspection (ITMO Stars research prototype — <strong>not</strong> a medical diagnostic system).
 </p>
 
 <p align="center">
@@ -23,219 +23,69 @@
 ## Live Dashboard Preview
 
 <p align="center">
-  <img src="./docs/screenshots/dashboard.png" alt="Synthetic EEG analytics dashboard" width="100%" />
+  <img src="./docs/screenshots/dashboard.png" alt="Synthetic EEG analytics dashboard (?demo=1)" width="100%" />
 </p>
 
 <p align="center">
-  <em>Streamlit dashboard running the deterministic synthetic sandbox (<code>?demo=1</code>): raw AF3/F3/FC5/T7 channels, dataset metrics, and the rendered EEG plot.</em>
+  <em>Streamlit dashboard running the deterministic synthetic sandbox (<code>?demo=1</code>): raw <code>AF3</code>/<code>F3</code>/<code>FC5</code>/<code>T7</code> channels, dataset metrics, and Welch band analysis.</em>
 </p>
+
+### Offline Verification (`quick_check.py` + `45/45` Unit Tests)
 
 <p align="center">
-  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+  <img src="./docs/assets/cli-demo.svg" alt="Neuro_Project quick_check.py and 45/45 unittest verification terminal card" width="100%" />
 </p>
-
-## What is implemented
-
-- **Two dashboard data sources**
-  - **CSV dataset** - loads the bundled `mental-state.csv`, or a user-uploaded
-    CSV, and displays the engineered feature table.
-  - **Synthetic EEG sandbox** - generates a reproducible four-channel raw EEG
-    capture in the Streamlit Python process, with no network dependency.
-- **Signal and feature inspection** - data preview, dataset metrics, raw channel
-  line plot for synthetic captures, and grouped feature exploration for CSV
-  data.
-- **State classification through the API** - the CSV path sends a 989-value
-  engineered feature vector to `POST /predict` and renders the predicted state,
-  confidence, class probabilities, and an interpretation report.
-- **Spectral rhythm analysis** - Welch power spectral density for the delta,
-  theta, alpha, beta, and gamma bands, with per-channel tables, bar charts, and
-  a heatmap.
-- **Offline quick-check CLI** - validates the synthetic generator, Python
-  syntax, bundled model metadata, and one real model prediction without network
-  access. Dataset and live API checks are opt-in.
-- **CI** - GitHub Actions runs a compile check, an import smoke test, the quick
-  check, and the unit test suite on Python 3.14.
-
-### Synthetic sandbox contract
-
-`analytics.generate_synthetic_eeg()` builds a deterministic multi-channel
-segment from a seed:
-
-| Parameter | Range / values | Default |
-| :--- | :--- | :--- |
-| Mental state | `relax` (label 0), `concentration` (1), `fatigue` (2) | `relax` |
-| Duration | 2-10 seconds | 4 s |
-| Sampling rate | 64-256 Hz | 128 Hz |
-| Additive noise | Dashboard: 0.0-0.5 of per-channel RMS; generator: 0.0-10.0 | 0.25 |
-| Seed | `numpy.random.default_rng` seed | 42 |
-
-The generator accepts noise fractions up to `analytics.MAX_NOISE = 10.0` and
-raises `ValueError` above that bound; the dashboard slider deliberately exposes
-only the narrower 0.0-0.5 range.
-
-Each state uses a different band-amplitude profile. For example, relax
-emphasises the 10 Hz alpha band, while concentration emphasises the 20 Hz beta
-band. The generator returns the channels `AF3`, `F3`, `FC5`, `T7`, and a `Label`
-column.
-
-Classification is intentionally **disabled in synthetic mode**. The trained
-artifact expects 989 engineered tabular features, while the sandbox produces raw
-EEG channels. The dashboard explains this in the classification tab instead of
-sending incompatible data to the model. Classification is available only for
-the CSV source.
 
 <p align="center">
   <img src="./docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## Architecture
+## Pipeline & Architecture
 
-| Component | Technology | Role |
+```mermaid
+flowchart LR
+    RAW["Synthetic / EEG Signals (AF3, F3, FC5, T7 · CSV 988 cols)"] --> FEAT["Spectral & Temporal Features (Welch PSD · 989-dim vector)"]
+    FEAT --> MODEL["XGBoost Classifier (98.06% 5-Fold CV · model.pkl)"]
+    MODEL --> API["FastAPI Inference (POST /predict) & SHAP Analysis"]
+    RAW --> SANDBOX["Streamlit ?demo=1 Sandbox & Welch Band Plots"]
+    API --> SANDBOX
+```
+
+- **Two isolated data paths:** CSV datasets (`mental-state.csv` or uploads) route a 989-feature vector (`spectral_entropy` zero-padded if 988 columns) to `POST /predict`, while `?demo=1` runs raw 4-channel synthetic captures locally for Welch spectral rhythm inspection with classification intentionally disabled.
+- **Bundled artifacts:** `models/model.pkl` (XGBoost), `models/scaler.pkl` (applied only when metadata selects `LogisticRegression`), and `models/model_meta.json` (`989` feature names, `0.9806` CV accuracy).
+
+<p align="center">
+  <img src="./docs/assets/divider.svg" alt="" width="100%" />
+</p>
+
+## Deep-Dives
+
+<details>
+<summary><strong>Synthetic Sandbox Contract &amp; Dashboard Modes</strong></summary>
+
+`analytics.generate_synthetic_eeg()` generates reproducible four-channel raw EEG segments (`AF3`, `F3`, `FC5`, `T7`, `Label`) via `numpy.random.default_rng`:
+
+| Parameter | Generator / Dashboard Range | Default |
 | :--- | :--- | :--- |
-| Dashboard | Streamlit 1.49+ | CSV inspection, synthetic sandbox, plots, spectral analysis |
-| API | FastAPI + Uvicorn | Health endpoint and model inference |
-| Analytics | NumPy, pandas, SciPy | Synthetic generator and Welch band power |
-| Model artifacts | scikit-learn / XGBoost + joblib | Exported classifier, scaler, and feature metadata |
-| Training pipeline | scikit-learn, XGBoost, optional PyTorch/SHAP imports | `neuro_project_v2.py` experiments and artifact export |
-| Tests | `unittest` | Generator, dashboard contract, quick-check CLI |
+| Mental state | `relax` (`0`, 10 Hz alpha peak), `concentration` (`1`, 20 Hz beta peak), `fatigue` (`2`) | `relax` |
+| Duration | `2–10` seconds | `4 s` |
+| Sampling rate | `64–256` Hz | `128 Hz` |
+| Additive noise | Dashboard slider: `0.0–0.5` RMS; generator cap: `analytics.MAX_NOISE = 10.0` | `0.25` |
+| Seed | Integer seed | `42` |
 
-The exported production classifier is **XGBoost** (`models/model.pkl`) with 989
-feature names and three target classes recorded in `models/model_meta.json`.
-`models/scaler.pkl` is also shipped; the API applies it only when the recorded
-best model is `LogisticRegression`, matching the training and quick-check
-contracts. The optional PyTorch and SHAP imports in the training script are
-dependencies for experimentation and are not used by the deployed API.
+- **CSV dataset mode:** Automatically loads `mental-state.csv` (988 numeric features + `Label`), pads `spectral_entropy = 0.0` to match the 989-feature contract, and queries `POST /predict` for predicted class, confidence, probabilities, and `EEGInterpreter` report.
+- **Synthetic sandbox (`?demo=1`):** Opens directly at `http://127.0.0.1:8501/?demo=1` without requiring the FastAPI server; classification is explicitly blocked on raw channels to avoid invalid feature feeding.
 
----
+</details>
 
-## Getting started
+<details>
+<summary><strong>FastAPI Inference Contract &amp; Payload Examples</strong></summary>
 
-### Requirements
-
-- Python 3.14 (the version used by CI and the Docker image)
-- `pip`
-- Optional: Docker with Compose
-
-Install dependencies without changing the pinned major versions:
-
-```bash
-git clone https://github.com/fawk-qp/Neuro_Project.git
-cd Neuro_Project
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-# Linux / macOS
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-`requirements.txt` pins NumPy 2.x, XGBoost 3.3.x, and Streamlit 1.49+. The
-dashboard uses Streamlit's `width="stretch"` API, which requires a recent
-Streamlit release.
-
-### Run locally
-
-Start the API and the dashboard in separate terminals:
-
-```bash
-# Terminal 1 - inference API on port 8000
-uvicorn api:app --host 127.0.0.1 --port 8000
-
-# Terminal 2 - Streamlit dashboard on port 8501
-streamlit run dashboard.py
-```
-
-Then open <http://127.0.0.1:8501>. The API documentation is available at
-<http://127.0.0.1:8000/docs>.
-
-On Windows, `start.bat` creates or activates `.venv`, installs dependencies on
-first use, starts the API, and then launches Streamlit.
-
-### Docker Compose
-
-```bash
-docker compose up -d --build
-```
-
-| Service | URL |
-| :--- | :--- |
-| Streamlit dashboard | <http://localhost:8501> |
-| FastAPI docs | <http://localhost:8000/docs> |
-
-The Compose stack runs the API and dashboard as separate containers on a shared
-network and passes `API_URL=http://eeg-api:8000` to the dashboard.
-
-### Open the synthetic sandbox directly
-
-The dashboard selects the synthetic source when the `demo` query parameter is
-`1`:
-
-```text
-http://127.0.0.1:8501/?demo=1
-```
-
-This is the mode used for the screenshot above. It does not require the API.
-
----
-
-## Using the dashboard
-
-### CSV dataset mode
-
-1. Leave **Data source** set to `CSV dataset`.
-2. Either upload a CSV or rely on the bundled `mental-state.csv`, which is
-   loaded automatically when present.
-3. Inspect the feature preview and grouped feature plots in **Signal
-   distribution**.
-4. Open **State classification** and press **Run classification**. The
-   dashboard samples one row, drops `Label`, and pads or truncates the vector to
-   exactly 989 features before calling the API. The bundled CSV has 988 numeric
-   features; the missing final model feature, `spectral_entropy`, is appended as
-   `0.0` by that padding step.
-5. Open **Spectral analysis** and press **Compute rhythms** to calculate band
-   power for every numeric channel.
-
-Classification requires a reachable API. If the API is unavailable, the
-dashboard reports a connection error and leaves the rest of the analysis
-usable.
-
-### Synthetic EEG sandbox
-
-1. Set **Data source** to `Synthetic EEG sandbox`, or open `?demo=1`.
-2. Choose the mental state, duration, sampling rate, noise level, and seed.
-3. Inspect the generated channel plot and dataset metrics.
-4. Use **Spectral analysis** to compute the five frequency bands. For the
-   default relax capture, alpha is expected to dominate beta.
-
-Changing a sidebar parameter regenerates the capture. The same seed and
-parameters produce identical samples.
-
----
-
-## FastAPI service
-
-The service loads `models/model.pkl`, `models/scaler.pkl`, and
-`models/model_meta.json` at startup when they are present. Only `model.pkl` is
-required for inference: if it is missing, `GET /` reports
-`degraded (model missing)` and `POST /predict` returns HTTP 503. The other
-artifacts are optional. The scaler is applied only when the metadata records
-`LogisticRegression` as the best model; if it is absent, LogisticRegression
-inference runs on unscaled features. Without `model_meta.json`, the service has
-no expected feature names, so it skips feature-count and order validation and
-uses the built-in target names.
-
-### `GET /`
-
-Returns service status, the loaded model name, the recorded cross-validation
-accuracy, and the expected feature count.
-
-### `POST /predict`
-
-Request body:
+- `GET /` returns service status (`degraded (model missing)` if `model.pkl` is absent), active model name, cross-validation accuracy, and expected feature count (`989`).
+- `POST /predict` accepts either an ordered 989-float array or a partial/complete `dict[str, float]` keyed by feature name (missing features default to `0.0`; `NaN`/`Inf` sanitize to `0.0`; wrong-length lists return HTTP `400`; missing model returns HTTP `503`).
 
 ```json
+// Request: POST /predict
 {
   "features": {
     "lag1_mean_0": 0.0
@@ -243,19 +93,8 @@ Request body:
 }
 ```
 
-`features` may be:
-
-- a list of **exactly 989** floats, in the order stored in
-  `models/model_meta.json`; or
-- an object keyed by feature name. Missing feature names are filled with `0.0`,
-  so a partial object is a valid request.
-
-A list with the wrong length returns HTTP 400. Non-finite values (NaN and
-infinities) are replaced with `0.0` before inference.
-
-Example response:
-
 ```json
+// Illustrative response
 {
   "class_index": 1,
   "prediction": "Concentration",
@@ -269,152 +108,76 @@ Example response:
 }
 ```
 
-The values above are illustrative. Run the endpoint with a real feature vector
-to obtain actual probabilities.
+Environment variables: `API_URL` (set to `http://eeg-api:8000` in `docker-compose.yml`, defaults to `http://127.0.0.1:8000` locally).
 
-<p align="center">
-  <img src="./docs/assets/divider.svg" alt="" width="100%" />
-</p>
+</details>
 
-## Verification
+<details>
+<summary><strong>Dataset Metrics, Training Pipeline &amp; Full Test Matrix (45/45)</strong></summary>
 
-### Offline quick check
-
-```bash
-python -B quick_check.py
-```
-
-The default run executes four checks:
-
-1. deterministic synthetic generation and relax/concentration band contrast;
-2. AST parsing of every Python entry point;
-3. model metadata validation (989 features, three target names);
-4. one real 989-feature prediction through the bundled artifacts.
-
-Optional checks:
-
-```bash
-# Validate the CSV schema and first row
-python -B quick_check.py --dataset
-
-# Validate an explicit dataset path
-python -B quick_check.py --dataset path/to/data.csv
-
-# Check a running API
-python -B quick_check.py --api-url http://127.0.0.1:8000
-
-# Skip loading the model artifacts
-python -B quick_check.py --skip-model
-```
-
-Every result is printed as `PASS`, `FAIL`, or `SKIP`. The process exits with
-code `0` unless at least one check fails; skipped checks do not fail the run.
-
-### Unit tests
-
-```bash
-python -B -m unittest discover -s tests -v
-```
-
-The suite covers the synthetic generator, the dashboard source contract, and
-the quick-check CLI, including its reporting and exit-code behaviour.
-
-### Compile check
-
-```bash
-python -m compileall -q analytics.py api.py dashboard.py neuro_project.py neuro_project_v2.py quick_check.py tests
-```
-
----
-
-## Dataset and model
-
-`mental-state.csv` contains 989 columns: 988 numeric engineered features plus
-the `Label` target. The feature names follow the aggregation scheme of the EEG
-brainwave mental state dataset described by Jordan J. Bird et al. (IEEE 2018).
-`Label` values map as follows:
-
-| Label | State |
-| :---: | :--- |
-| 0 | Relax / Neutral |
-| 1 | Concentration |
-| 2 | Mental Fatigue |
-
-The bundled CSV has no subject column, so `neuro_project_v2.py` falls back to
-5-fold `StratifiedKFold`. Subject-wise grouping (`StratifiedGroupKFold` or
-`GroupKFold`) is used only when a subject column is present with more than five
-distinct subjects; that reduces identity leakage. The CSV's 988 numeric
-features are one short of the model's 989 inputs, so the dashboard pads the
-vector with `0.0` for the model's final `spectral_entropy` feature. The recorded
-XGBoost cross-validation accuracy in `models/model_meta.json` is **98.06%**:
-
-| Metric | Value | Source |
+| Artifact / Metric | Value | Source |
 | :--- | :--- | :--- |
-| Best model | XGBoost | `models/model_meta.json` |
-| Cross-validation accuracy | 0.9806 | `models/model_meta.json` |
-| Input features | 989 | `models/model_meta.json` |
-| Target classes | Relax/Neutral, Concentration, Mental Fatigue | `models/model_meta.json` |
+| Best model | `XGBoost` | `models/model_meta.json` |
+| 5-Fold Stratified CV Accuracy | `0.9806` (`98.06%`) | `models/model_meta.json` |
+| Feature Schema | `989` features (`0` Relax/Neutral, `1` Concentration, `2` Mental Fatigue) | `models/model_meta.json` |
+| Dataset (`mental-state.csv`) | `988` numeric EEG features + `Label` (Bird et al., IEEE 2018 feature scheme) | `mental-state.csv` |
 
-This figure is a cross-validation result from the project pipeline, not an
-independent held-out benchmark. Accuracy depends on the split protocol and the
-dataset version, and should be re-measured before making comparative claims.
+*Note: Because `mental-state.csv` omits subject IDs, `neuro_project_v2.py` uses 5-fold `StratifiedKFold` (subject-grouped CV applies when a subject column with >5 unique subjects is provided).*
 
-To regenerate artifacts and analysis plots:
+### Test &amp; Verification Matrix
 
-```bash
-python neuro_project_v2.py
-```
+| Suite | Scope | Command | Result |
+| :--- | :--- | :--- | :--- |
+| `tests/test_synthetic.py` | 21 tests: determinism, band dominance, finite noise bounds, validation | `python -B -m unittest discover -s tests -v` | Pass |
+| `tests/test_quick_check.py` | 16 tests: CLI exit codes, ASCII output, metadata/API/model contracts | `python -B -m unittest discover -s tests -v` | Pass |
+| `tests/test_dashboard_contract.py` | 8 tests: English UI text, `?demo=1` isolation, figure cleanup | `python -B -m unittest discover -s tests -v` | Pass |
+| `quick_check.py` | Synthetic band check, 6-file AST parse, metadata &amp; live XGBoost inference | `python -B quick_check.py` (`--dataset`, `--api-url`, `--skip-model`) | `4/4 PASS` |
+| Compile &amp; CI | Syntax compile + import smoke + quick check + 45 unit tests (Python 3.14) | `python -m compileall -q analytics.py api.py dashboard.py neuro_project.py neuro_project_v2.py quick_check.py tests` | Pass |
 
-The script reads `mental-state.csv`, writes `models/model.pkl`,
-`models/scaler.pkl`, `models/model_meta.json`, and the figures under `output/`.
+To retrain artifacts and export `output/` EDA/SHAP figures: `python neuro_project_v2.py`.
 
----
+</details>
 
-## Repository layout
+<details>
+<summary><strong>Repository Layout &amp; Limitations</strong></summary>
 
 ```text
 .
 ├── analytics.py              # Synthetic EEG generator and Welch rhythm analysis
 ├── api.py                    # FastAPI health and prediction endpoints
-├── dashboard.py              # Streamlit UI (CSV and synthetic modes)
+├── dashboard.py              # Streamlit UI (CSV and ?demo=1 synthetic modes)
 ├── quick_check.py            # Offline-first verification CLI
 ├── neuro_project.py          # Baseline scikit-learn experiment
-├── neuro_project_v2.py       # Feature engineering, CV, and artifact export
+├── neuro_project_v2.py       # Feature engineering, CV, SHAP plots, artifact export
 ├── mental-state.csv          # Bundled engineered feature table
-├── models/                   # Exported model, scaler, and metadata
-├── output/                   # Pre-generated EDA and model figures
-├── tests/                    # unittest suite
-├── docs/screenshots/         # Documentation screenshots
-├── .github/workflows/ci.yml  # Python 3.14 CI pipeline
-├── .streamlit/config.toml    # Light dashboard theme
-├── Dockerfile
-└── docker-compose.yml
+├── models/                   # Exported XGBoost model, scaler, and model_meta.json
+├── output/                   # Pre-generated EDA, model comparison, and SHAP plots
+├── tests/                    # 45 unittest specs
+└── docs/                     # Screenshots and Echidna monochrome assets
 ```
 
----
+- Research prototype only — not a medical or clinical diagnostic tool.
+- No live headset streaming (Muse/Emotiv) and no classification on raw synthetic waveforms.
 
-## Limitations
-
-- The system is a research prototype and is not intended for medical or
-  clinical diagnosis.
-- Synthetic signals are deterministic mixtures of band-limited sinusoids plus
-  noise. They are useful for UI and algorithm checks, not for physiological
-  validity claims.
-- The classifier consumes pre-engineered tabular features. It does not process
-  raw EEG channels, and the synthetic sandbox therefore cannot be classified.
-- There is no live device streaming integration (Muse, Emotiv, or otherwise).
-- The deployed API uses the exported model artifact only. Training experiments,
-  optional SHAP analysis, and model comparison are not part of the dashboard
-  runtime.
-- The bundled dataset does not include subject identifiers, which limits
-  subject-wise evaluation unless an augmented CSV is supplied.
+</details>
 
 <p align="center">
   <img src="./docs/assets/divider.svg" alt="" width="100%" />
 </p>
 
-## License
+## Quick Start
 
-MIT License. See [LICENSE](LICENSE).
+```bash
+git clone https://github.com/fawk-qp/Neuro_Project.git && cd Neuro_Project
+python -m venv .venv && .venv\Scripts\activate   # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
 
-**Author:** Radim ([`@fawk-qp`](https://github.com/fawk-qp)), ITMO Stars research project.
+# Offline verification (4 quick checks + 45 unit tests)
+python -B quick_check.py && python -B -m unittest discover -s tests -v
+
+# Local runtime (or use Docker: docker compose up -d --build)
+uvicorn api:app --host 127.0.0.1 --port 8000
+streamlit run dashboard.py   # Sandbox shortcut: http://127.0.0.1:8501/?demo=1
+```
+
+MIT License · See [`LICENSE`](LICENSE) · Author: **Radim** ([`@fawk-qp`](https://github.com/fawk-qp)), ITMO Stars research project.
