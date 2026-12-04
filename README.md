@@ -16,6 +16,29 @@
   <strong>EEG Mental State Classification</strong> · Research software for EEG mental-state classification, Welch spectral rhythm analysis, and deterministic synthetic EEG inspection (ITMO Stars research prototype — <strong>not</strong> a medical diagnostic system).
 </p>
 
+**XGBoost CV: 98.06%** mean accuracy with `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)` on `mental-state.csv`. Folds are row-level, not subject-held-out: the bundled CSV has no subject IDs.
+
+## Offline Verification
+
+```bash
+python -B quick_check.py
+python -B -m unittest discover -s tests -v
+```
+
+Local output with Python 3.14.6 (individual test lines omitted):
+
+```text
+[PASS] synthetic generator: 512 samples, relax alpha 180.5 > beta 12.1
+[PASS] syntax: parsed 6 Python files
+[PASS] model metadata: XGBoost, 989 features, 3 target classes
+[PASS] model prediction: Relax/Neutral (confidence 0.9678, probability sum 1.000000; model and scaler loaded)
+Quick check: 4 passed, 0 failed, 0 skipped
+----------------------------------------------------------------------
+Ran 45 tests in 0.463s
+
+OK
+```
+
 <p align="center">
   <img src="./docs/assets/divider.svg" alt="" width="100%" />
 </p>
@@ -30,12 +53,6 @@
   <em>Streamlit dashboard running the deterministic synthetic sandbox (<code>?demo=1</code>): raw <code>AF3</code>/<code>F3</code>/<code>FC5</code>/<code>T7</code> channels, dataset metrics, and Welch band analysis.</em>
 </p>
 
-### Offline Verification (`quick_check.py` + `45/45` Unit Tests)
-
-<p align="center">
-  <img src="./docs/assets/cli-demo.svg" alt="Neuro_Project quick_check.py and 45/45 unittest verification terminal card" width="100%" />
-</p>
-
 <p align="center">
   <img src="./docs/assets/divider.svg" alt="" width="100%" />
 </p>
@@ -45,7 +62,7 @@
 ```mermaid
 flowchart LR
     RAW["Synthetic / EEG Signals (AF3, F3, FC5, T7 · CSV 988 cols)"] --> FEAT["Spectral & Temporal Features (Welch PSD · 989-dim vector)"]
-    FEAT --> MODEL["XGBoost Classifier (98.06% 5-Fold CV · model.pkl)"]
+    FEAT --> MODEL["XGBoost Classifier (98.06% Row-Level Stratified 5-Fold CV · model.pkl)"]
     MODEL --> API["FastAPI Inference (POST /predict) & SHAP Analysis"]
     RAW --> SANDBOX["Streamlit ?demo=1 Sandbox & Welch Band Plots"]
     API --> SANDBOX
@@ -118,11 +135,11 @@ Environment variables: `API_URL` (set to `http://eeg-api:8000` in `docker-compos
 | Artifact / Metric | Value | Source |
 | :--- | :--- | :--- |
 | Best model | `XGBoost` | `models/model_meta.json` |
-| 5-Fold Stratified CV Accuracy | `0.9806` (`98.06%`) | `models/model_meta.json` |
+| Row-level stratified 5-fold mean accuracy | `0.9806` (`98.06%`) | [`models/model_meta.json`](models/model_meta.json), [`neuro_project_v2.py`](neuro_project_v2.py) |
 | Feature Schema | `989` features (`0` Relax/Neutral, `1` Concentration, `2` Mental Fatigue) | `models/model_meta.json` |
 | Dataset (`mental-state.csv`) | `988` numeric EEG features + `Label` (Bird et al., IEEE 2018 feature scheme) | `mental-state.csv` |
 
-*Note: Because `mental-state.csv` omits subject IDs, `neuro_project_v2.py` uses 5-fold `StratifiedKFold` (subject-grouped CV applies when a subject column with >5 unique subjects is provided).*
+The training script only takes the grouped CV branch when it detects a subject column with more than five unique subjects. That branch was not used for the published score.
 
 ### Test &amp; Verification Matrix
 
