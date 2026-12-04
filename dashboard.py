@@ -1,19 +1,45 @@
 import io
 import os
+from html import escape
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import requests
 import seaborn as sns
 import streamlit as st
+from matplotlib.figure import Figure
+from plotly.subplots import make_subplots
+from scipy import signal
+
+from telemetry_style import (
+    ACCENT,
+    BAND_SHADES,
+    BORDER,
+    GRID,
+    INTENSITY,
+    SERIES,
+    SURFACE,
+    TICKS,
+    TRACE_NAVY,
+    TRACE_SLATE,
+    TRACE_TEAL,
+    ALERT,
+    apply_plot_theme,
+    apply_plotly_theme,
+    style_calibration_axes,
+)
 
 try:
     from analytics import EEGInterpreter, EEGRhythmAnalyzer, generate_synthetic_eeg
+
     ANALYTICS_AVAILABLE = True
 except ImportError:
     ANALYTICS_AVAILABLE = False
 
+ROOT = Path(__file__).resolve().parent
 CSV_SOURCE = "CSV dataset"
 SYNTHETIC_SOURCE = "Synthetic EEG sandbox"
 DEMO_QUERY_PARAM = "demo"
@@ -21,629 +47,787 @@ DEMO_QUERY_VALUE = "1"
 LOCAL_DATASET = "mental-state.csv"
 MODEL_FEATURE_COUNT = 989
 CLASSIFICATION_DISABLED_MESSAGE = (
-    "Classification is disabled in the synthetic sandbox: the trained model "
-    "expects 989 engineered features derived from the CSV dataset, and raw "
-    "synthetic EEG channels are never sent to the classifier. Use the CSV "
-    "dataset source to run state classification."
+    "Inference disabled for synthetic EEG. The classifier requires 989 engineered features."
 )
 
 st.set_page_config(
-    page_title="EEG Analysis: Mental State Classification",
-    page_icon="🧠",
+    page_title="Neuro Workstation — Clinical EEG Telemetry",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
-
-st.markdown("""
-<style>
-    .stApp { background-color: #FFFFFF !important; }
-    [data-testid="stAppViewContainer"] { background-color: #FFFFFF !important; }
-    .main .block-container { background-color: #FFFFFF !important; padding-top: 1.5rem; }
-
-    .kaggle-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 2.2rem; font-weight: 700; color: #1A1A1A; letter-spacing: -0.02em; margin-bottom: 0.2rem; }
-    .kaggle-subtitle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 1rem; color: #666666; margin-bottom: 1.5rem; }
-    .kaggle-section { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 1.3rem; font-weight: 600; color: #1A1A1A; margin-top: 1.5rem; margin-bottom: 0.75rem; padding-bottom: 0.4rem; border-bottom: 1px solid #E0E0E0; }
-    .kaggle-caption { font-size: 0.8rem; color: #888888; margin-top: 0.25rem; }
-    .metric-card { background: #FFFFFF; border: 1px solid #E0E0E0; border-radius: 8px; padding: 1.25rem; transition: box-shadow 0.2s ease; }
-    .metric-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-    .metric-value { font-size: 1.7rem; font-weight: 700; color: #1A1A1A; line-height: 1.2; }
-    .metric-label { font-size: 0.75rem; color: #888888; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 0.25rem; font-weight: 600; }
-
-    .badge { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600; }
-    .badge-focus { background: #E8F4FD; color: #0066CC; }
-    .badge-normal { background: #E6F7ED; color: #0D7A3E; }
-    .badge-fatigue { background: #FDEBEB; color: #C41E3A; }
-    .badge-neutral { background: #F0F0F0; color: #555555; }
-
-    .info-block { background: #F8F9FA; border-left: 4px solid #20BEFF; padding: 1rem 1.25rem; border-radius: 0 6px 6px 0; margin: 1rem 0; color: #333; }
-    .info-block-fatigue { border-left-color: #C41E3A; background: #FDF5F5; }
-    .info-block-focus { border-left-color: #0066CC; background: #F0F7FF; }
-    .info-block-normal { border-left-color: #0D7A3E; background: #F0F9F4; }
-
-    .stTabs [data-baseweb="tab-list"] { gap: 0; border-bottom: 1px solid #E0E0E0; }
-    .stTabs [data-baseweb="tab"] { padding: 0.75rem 1.25rem; font-weight: 500; color: #666; border-bottom: 2px solid transparent; }
-    .stTabs [aria-selected="true"] { color: #1A1A1A !important; border-bottom: 2px solid #20BEFF !important; font-weight: 600; }
-
-    .stButton>button { background-color: #20BEFF; color: #FFF; border: none; border-radius: 6px; padding: 0.6rem 1.5rem; font-weight: 600; }
-    .stButton>button:hover { background-color: #0EA5E9; box-shadow: 0 2px 8px rgba(32,190,255,0.3); }
-
-    [data-testid="stSidebar"] { background-color: #F8F9FA !important; border-right: 1px solid #E0E0E0; }
-
-    /* Feature group cards */
-    .feature-group { background: #F8F9FA; border: 1px solid #E0E0E0; border-radius: 6px; padding: 0.75rem 1rem; margin: 0.25rem 0; }
-    .feature-group-title { font-weight: 600; color: #1A1A1A; font-size: 0.9rem; }
-    .feature-group-desc { color: #666; font-size: 0.8rem; }
-    .feature-list { color: #888; font-size: 0.75rem; margin-top: 0.25rem; }
-</style>
-""", unsafe_allow_html=True)
+st.html(f"<style>{(ROOT / '.streamlit/telemetry.css').read_text(encoding='utf-8')}</style>")
+apply_plot_theme()
 
 
-# ─── CACHED DATA LOADING ─────────────────────────────────────────────────────
 @st.cache_data(show_spinner=False)
 def load_csv_data(file_bytes: bytes, filename: str) -> pd.DataFrame:
-    """Load an uploaded CSV without keeping the file object in the cache key."""
-    _ = filename
     return pd.read_csv(io.BytesIO(file_bytes))
 
 
 @st.cache_data(show_spinner=False)
 def load_local_dataset(path: str, modified_ns: int) -> pd.DataFrame:
-    """Load the bundled dataset and invalidate the cache when it changes."""
-    _ = modified_ns
+    """Include the modification time in the cache key."""
     return pd.read_csv(path)
 
 
 @st.cache_data(show_spinner=False)
 def load_synthetic_data(
-    duration_s: float,
-    fs: int,
-    state: str,
-    noise: float,
-    seed: int,
+    duration_s: float, fs: int, state: str, noise: float, seed: int
 ) -> pd.DataFrame:
-    """Build a reproducible sandbox capture through the shared generator."""
     return generate_synthetic_eeg(
-        duration_s=duration_s,
-        fs=fs,
-        state=state,
-        noise=noise,
-        seed=seed,
+        duration_s=duration_s, fs=fs, state=state, noise=noise, seed=seed
     )
+
+
+@st.cache_data(show_spinner=False)
+def compute_band_power_tables(
+    frame: pd.DataFrame, rate: int
+) -> tuple[pd.DataFrame, dict[str, float], dict[str, object]]:
+    rhythms = EEGRhythmAnalyzer.analyze_channels(frame, fs=rate)
+    means = EEGRhythmAnalyzer.get_mean_rhythms(frame, fs=rate)
+    summary = EEGRhythmAnalyzer.get_rhythm_summary(frame, fs=rate)
+    return rhythms, means, summary
 
 
 def request_prediction(api_url: str, features_list: list[float]) -> requests.Response:
-    """Send engineered features to the prediction API.
+    return requests.post(f"{api_url}/predict", json={"features": features_list}, timeout=5)
 
-    Only the CSV classification path calls this helper. Synthetic raw channels
-    never reach the model.
-    """
-    return requests.post(
-        f"{api_url}/predict",
-        json={"features": features_list},
-        timeout=5,
+
+def readout(items: dict[str, str]) -> None:
+    cells = "".join(
+        f"<div><dt>{escape(label)}</dt><dd>{escape(value)}</dd></div>"
+        for label, value in items.items()
     )
+    st.html(f'<dl class="readout">{cells}</dl>')
 
 
-# ─── HEADER ──────────────────────────────────────────────────────────────────
-hc, lc = st.columns([5, 1])
-with hc:
-    st.markdown('<div class="kaggle-title">EEG Data Analysis</div>', unsafe_allow_html=True)
-    st.markdown('<div class="kaggle-subtitle">Mental state classification and spectral analysis</div>', unsafe_allow_html=True)
-with lc:
-    st.markdown('<div style="text-align:right; padding-top:0.5rem;"><span style="font-size:0.75rem; color:#888; font-weight:500;">ITMO Stars</span><br><span style="font-size:0.7rem; color:#AAA;">Research project</span></div>', unsafe_allow_html=True)
+def semantic_badge_variant(state_label: str) -> str:
+    lowered = state_label.lower()
+    if "fatigue" in lowered or "alert" in lowered or "elevated" in lowered:
+        return "alert"
+    if "concentration" in lowered or "focus" in lowered or "watch" in lowered:
+        return "watch"
+    if "relax" in lowered or "normal" in lowered or "baseline" in lowered:
+        return "normal"
+    return "info"
 
-st.markdown("<hr style='margin:0.5rem 0 1.5rem 0; border-color:#E0E0E0;'>", unsafe_allow_html=True)
 
-# ─── SIDEBAR ─────────────────────────────────────────────────────────────────
-with st.sidebar:
-    st.markdown("### ⚙️ Settings")
-    default_api_url = os.getenv("API_URL", "http://127.0.0.1:8000")
-    api_url = st.text_input("API address:", default_api_url)
-    st.markdown("---")
-    st.markdown("### 📊 Analysis parameters")
-
-    demo_requested = st.query_params.get(DEMO_QUERY_PARAM) == DEMO_QUERY_VALUE
-    source_options = [CSV_SOURCE, SYNTHETIC_SOURCE]
-    default_source_index = source_options.index(SYNTHETIC_SOURCE) if demo_requested else 0
-    data_source = st.selectbox(
-        "Data source",
-        source_options,
-        index=default_source_index,
-        help="The sandbox generates raw EEG channels; the CSV dataset contains engineered features.",
-    )
-    synthetic_mode = data_source == SYNTHETIC_SOURCE
-
+def render_clinical_header(
+    *,
+    synthetic_mode: bool,
+    state_label: str,
+    last_prediction: dict | None,
+) -> None:
     if synthetic_mode:
-        state_name = st.selectbox(
-            "Mental state",
-            ["Relax", "Concentration", "Fatigue"],
-            index=0,
+        mode_badge = '<span class="clinical-badge clinical-badge--info">SANDBOX · RAW EEG</span>'
+        variant = semantic_badge_variant(state_label)
+        state_badge = (
+            f'<span class="clinical-badge clinical-badge--{variant}">'
+            f"PRESET · {escape(state_label.upper())}</span>"
         )
-        state_key = state_name.lower()
-        duration_s = st.slider(
-            "Duration (s)",
-            min_value=2.0,
-            max_value=10.0,
-            value=4.0,
-            step=0.5,
-        )
-        fs = st.number_input(
-            "Sampling rate (Hz)",
-            min_value=64,
-            max_value=256,
-            value=128,
-            step=8,
-        )
-        noise = st.slider(
-            "Noise level (RMS fraction)",
-            min_value=0.0,
-            max_value=0.5,
-            value=0.25,
-            step=0.05,
-        )
-        seed = st.number_input(
-            "Random seed",
-            min_value=0,
-            max_value=2_147_483_647,
-            value=42,
-            step=1,
-        )
+        subtitle = "Deterministic 4-channel microvolt waveform capture and Welch spectral monitor"
     else:
-        fs = st.number_input(
-            "Sampling rate (Hz):",
-            min_value=1,
-            max_value=2048,
-            value=128,
+        mode_badge = '<span class="clinical-badge clinical-badge--info">CSV · 989-DIM VECTOR</span>'
+        if last_prediction:
+            pred_name = str(last_prediction.get("prediction", "Unknown"))
+            conf = float(last_prediction.get("confidence", 0.0))
+            variant = semantic_badge_variant(pred_name)
+            state_badge = (
+                f'<span class="clinical-badge clinical-badge--{variant}">'
+                f"{escape(pred_name.upper())} · {conf:.1%}</span>"
+            )
+        else:
+            state_badge = '<span class="clinical-badge clinical-badge--normal">MODEL · XGBOOST READY</span>'
+        subtitle = "Engineered EEG feature telemetry, FastAPI state inference, and CV diagnostics"
+
+    st.html(
+        '<header class="clinical-header">'
+        '  <div class="clinical-header-title">'
+        '    <div class="eyebrow">NEURO WORKSTATION // DIGITAL EEG REVIEW</div>'
+        "    <h1>EEG Telemetry</h1>"
+        f'    <p class="clinical-sub">{escape(subtitle)}</p>'
+        "  </div>"
+        f'  <div class="clinical-badges">{mode_badge}{state_badge}</div>'
+        "</header>"
+    )
+
+
+def panel_heading(title: str, meta: str) -> None:
+    st.html(
+        '<div class="panel-header">'
+        f"<h3>{escape(title)}</h3>"
+        f'<span class="panel-meta">{escape(meta)}</span>'
+        "</div>"
+    )
+
+
+def feature_groups(columns: list[str]) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = {}
+    for column in columns:
+        base, sep, index = column.rpartition("_")
+        groups.setdefault(base if sep and index.isdigit() else column, []).append(column)
+    return groups
+
+
+def feature_description(base: str) -> str:
+    return {
+        "lag1_mean": "Signal mean (lag 1)",
+        "lag1_mean_d_h2h1": "Hemispheric mean difference",
+        "lag1_mean_d_n2n1": "Zonal mean difference",
+        "lag1_mean_q1": "First quartile",
+        "lag1_mean_q2": "Median",
+        "lag1_mean_q3": "Third quartile",
+        "lag1_mean_d_q1q2": "Quartile difference Q1-Q2",
+        "lag1_mean_d_q1q3": "Quartile difference Q1-Q3",
+        "lag1_mean_d_q1q4": "Quartile difference Q1-Q4",
+        "lag1_mean_d_q2q3": "Quartile difference Q2-Q3",
+        "lag1_std": "Standard deviation (lag 1)",
+        "lag1_min": "Minimum (lag 1)",
+        "lag1_max": "Maximum (lag 1)",
+    }.get(base, base)
+
+
+def fallback_clinical_report(state_name: str) -> dict:
+    """Keep the bundled interpretation available if the spectral module is absent."""
+    state = str(state_name).lower()
+    if "concentration" in state or "focus" in state or "1" in state:
+        return {
+            "status_ru": "Concentration",
+            "summary": "Sustained beta activity is observed. This is a state of pronounced mental effort and task solving.",
+            "recommendations": [
+                "This is an ideal moment for complex analytical tasks.",
+                "Take a short break after 25-30 minutes to prevent overfatigue.",
+            ],
+        }
+    if "fatigue" in state or "2" in state:
+        return {
+            "status_ru": "Mental fatigue",
+            "summary": "Slowed rhythms (theta/delta) dominate. There are signs of reduced cognitive resources and exhaustion.",
+            "recommendations": [
+                "A 15-20 minute break is recommended.",
+                "Change the activity type or perform breathing exercises.",
+            ],
+        }
+    return {
+        "status_ru": "Relaxation / Neutral",
+        "summary": "Stable alpha activity. A resting state without high cognitive load.",
+        "recommendations": [
+            "This state is optimal for learning new information and resting.",
+            "Maintain a comfortable working atmosphere.",
+        ],
+    }
+
+
+def show_waveforms_plotly(frame: pd.DataFrame, channels: list[str], rate: int) -> None:
+    """Interactive stacked clinical EEG lanes with shared time and microvolt calibration grids."""
+    n_channels = len(channels)
+    time_axis = np.arange(len(frame), dtype=float) / rate
+    fig = make_subplots(
+        rows=n_channels,
+        cols=1,
+        shared_xaxes=True,
+        shared_yaxes=True,
+        vertical_spacing=0.035 if n_channels > 1 else 0.0,
+    )
+
+    for idx, channel in enumerate(channels, start=1):
+        color = SERIES[(idx - 1) % len(SERIES)]
+        values = frame[channel].to_numpy(dtype=float)
+        fig.add_trace(
+            go.Scatter(
+                x=time_axis,
+                y=values,
+                mode="lines",
+                name=channel,
+                line={"color": color, "width": 1.35},
+                hovertemplate=(
+                    f"<b>{escape(channel)}</b><br>"
+                    "t = %{x:.3f} s<br>"
+                    "Amp = %{y:.2f} µV<extra></extra>"
+                ),
+                showlegend=False,
+            ),
+            row=idx,
+            col=1,
+        )
+        fig.update_yaxes(
+            title_text=f"{channel} (µV)",
+            title_standoff=8,
+            row=idx,
+            col=1,
         )
 
-    st.markdown("---")
-    st.markdown("### ℹ️ About")
-    st.caption("This software is intended for research purposes. Dataset: EEG brainwave data (Bird et al., IEEE 2018).")
+    fig.update_xaxes(title_text="Time (s)", row=n_channels, col=1)
+    apply_plotly_theme(
+        fig,
+        height=max(260, 115 * n_channels + 60),
+        margin={"l": 72, "r": 18, "t": 16, "b": 44},
+    )
+    fig.update_layout(hovermode="x unified")
+    st.plotly_chart(fig, width="stretch", theme=None)
 
-# ─── DATA LOADING ────────────────────────────────────────────────────────────
-uploaded_file = None
-if not synthetic_mode:
-    uploaded_file = st.file_uploader("📁 Upload an EEG file (CSV):", type=["csv"])
+
+def show_channel_amplitude_table(frame: pd.DataFrame, channels: list[str]) -> None:
+    rows = []
+    for ch in channels:
+        arr = frame[ch].to_numpy(dtype=float)
+        rows.append(
+            {
+                "Channel": ch,
+                "Mean (µV)": float(np.mean(arr)),
+                "SD (µV)": float(np.std(arr)),
+                "RMS (µV)": float(np.sqrt(np.mean(np.square(arr)))),
+                "Peak-to-Peak (µV)": float(np.max(arr) - np.min(arr)),
+            }
+        )
+    summary_df = pd.DataFrame(rows)
+    st.dataframe(
+        summary_df,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Channel": st.column_config.TextColumn("Channel"),
+            "Mean (µV)": st.column_config.NumberColumn("Mean (µV)", format="%.2f"),
+            "SD (µV)": st.column_config.NumberColumn("SD (µV)", format="%.2f"),
+            "RMS (µV)": st.column_config.NumberColumn("RMS (µV)", format="%.2f"),
+            "Peak-to-Peak (µV)": st.column_config.NumberColumn("Peak-to-Peak (µV)", format="%.2f"),
+        },
+    )
+
+
+def show_feature_traces(frame: pd.DataFrame, columns: list[str]) -> None:
+    fig = Figure(figsize=(12, 3.6), layout="constrained")
+    ax = fig.subplots()
+    for i, col in enumerate(columns):
+        color = SERIES[i % len(SERIES)]
+        ax.plot(
+            frame[col].iloc[:200].to_numpy() + i * 3,
+            label=col,
+            linewidth=1.15,
+            color=color,
+        )
+    style_calibration_axes(ax)
+    ax.set(xlabel="Epoch index", ylabel="Feature value + offset")
+    ax.legend(fontsize=8, loc="upper right", ncol=min(4, len(columns)))
+    ax.margins(x=0)
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+def show_welch_spectrum_plotly(
+    frame: pd.DataFrame, channels: list[str], rate: int, log_scale: bool
+) -> None:
+    """Continuous Welch PSD spectrum across 0.5-45 Hz with clinical EEG band overlays."""
+    fig = go.Figure()
+    max_freq = min(45.0, rate / 2.0)
+
+    for band, lo, hi, tint in BAND_SHADES:
+        if lo >= max_freq:
+            continue
+        clipped_hi = min(hi, max_freq)
+        fig.add_vrect(
+            x0=lo,
+            x1=clipped_hi,
+            fillcolor=tint,
+            line_width=0,
+            annotation_text=band.title(),
+            annotation_position="top left",
+            annotation_font={"size": 10, "color": TICKS},
+        )
+
+    for idx, ch in enumerate(channels):
+        arr = frame[ch].dropna().to_numpy(dtype=float)
+        if len(arr) < 8:
+            continue
+        nperseg = min(256, len(arr))
+        freqs, psd = signal.welch(arr, rate, nperseg=nperseg, window="hann")
+        mask = (freqs >= 0.5) & (freqs <= max_freq)
+        y_vals = 10.0 * np.log10(np.maximum(psd[mask], 1e-12)) if log_scale else psd[mask]
+        fig.add_trace(
+            go.Scatter(
+                x=freqs[mask],
+                y=y_vals,
+                mode="lines",
+                name=ch,
+                line={"color": SERIES[idx % len(SERIES)], "width": 1.6},
+                hovertemplate=(
+                    f"<b>{escape(ch)}</b><br>"
+                    "f = %{x:.2f} Hz<br>"
+                    + ("PSD = %{y:.2f} dB<extra></extra>" if log_scale else "PSD = %{y:.3f} µV²/Hz<extra></extra>")
+                ),
+            )
+        )
+
+    fig.update_xaxes(title_text="Frequency (Hz)", range=[0.5, max_freq])
+    fig.update_yaxes(
+        title_text="Power Spectral Density (dB re 1 µV²/Hz)" if log_scale else "Power Spectral Density (µV²/Hz)"
+    )
+    apply_plotly_theme(fig, height=320, margin={"l": 64, "r": 18, "t": 34, "b": 44})
+    fig.update_layout(
+        hovermode="x unified",
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.03, "xanchor": "left", "x": 0.0},
+    )
+    st.plotly_chart(fig, width="stretch", theme=None)
+
+
+def show_band_power(frame: pd.DataFrame, rate: int, raw: bool, selected_channels: list[str] | None = None) -> None:
+    target_frame = frame[selected_channels] if (raw and selected_channels) else frame
+    rhythms, means, summary = compute_band_power_tables(target_frame, rate)
+    if rhythms.empty:
+        st.info("No numeric channel data.")
+        return
+
+    unit = "µV²" if raw else "feature units²"
+    bands = list(EEGRhythmAnalyzer.RHYTHMS)
+    readout({
+        f"{band.title()} ({lo:g}-{hi:g} Hz)": f"{means[band]:.4f}"
+        for band, (lo, hi) in EEGRhythmAnalyzer.RHYTHMS.items()
+    })
+    dominant = str(summary["dominant_rhythm"]) if any(means.values()) else "none"
+    st.caption(
+        f"Integrated Welch PSD · `{unit}` · Dominant band: `{dominant}` "
+        f"· Total power: `{float(summary['total_power']):.4f}`"
+    )
+    if rate / 2 < max(hi for _, hi in EEGRhythmAnalyzer.RHYTHMS.values()):
+        st.caption(
+            f"Nominal band limits shown. Nyquist ceiling at `{rate / 2:g} Hz`."
+        )
+
+    if raw:
+        scale_choice = st.segmented_control(
+            "PSD spectrum scale",
+            ["Linear (µV²/Hz)", "Logarithmic (dB)"],
+            default="Linear (µV²/Hz)",
+            key="psd_scale_mode",
+        )
+        psd_channels = selected_channels or [
+            c for c in target_frame.select_dtypes(include=[np.number]).columns
+            if c.lower() not in ("label", "id", "unnamed: 0")
+        ]
+        show_welch_spectrum_plotly(
+            target_frame,
+            psd_channels,
+            rate,
+            log_scale=(scale_choice == "Logarithmic (dB)"),
+        )
+
+    col_bar, col_heat = st.columns([1, 1.15])
+    with col_bar:
+        fig = Figure(figsize=(6.4, 3.4), layout="constrained")
+        ax = fig.subplots()
+        bar_colors = [
+            TRACE_TEAL if band == dominant else TRACE_NAVY for band in bands
+        ]
+        bars = ax.bar(bands, [means[b] for b in bands], color=bar_colors, edgecolor=BORDER, width=0.52)
+        style_calibration_axes(ax, minor_x=False, minor_y=True)
+        ax.xaxis.grid(False)
+        ax.set(xlabel="EEG frequency band", ylabel=f"Mean power ({unit})", title="Band Power Distribution")
+        ax.set_xticks(
+            range(len(bands)),
+            [f"{b.title()}\n{lo:g}-{hi:g} Hz" for b, (lo, hi) in EEGRhythmAnalyzer.RHYTHMS.items()],
+        )
+        max_val = max([means[b] for b in bands] or [1.0])
+        ax.set_ylim(0, max_val * 1.18 if max_val > 0 else 1.0)
+        for bar in bars:
+            height = bar.get_height()
+            ax.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                height + max_val * 0.025,
+                f"{height:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=8,
+                color=TICKS,
+            )
+        st.pyplot(fig)
+        plt.close(fig)
+
+    with col_heat:
+        visible = rhythms.head(16)
+        fig = Figure(figsize=(6.8, max(3.4, 1.1 + 0.36 * len(visible))), layout="constrained")
+        ax = fig.subplots()
+        sns.heatmap(
+            visible,
+            annot=True,
+            fmt=".3g",
+            cmap=INTENSITY,
+            ax=ax,
+            linewidths=0.6,
+            linecolor=BORDER,
+            cbar_kws={"label": unit},
+            annot_kws={"size": 8},
+        )
+        ax.set(
+            xlabel="Frequency band",
+            ylabel="Channel" if raw else "Feature",
+            title="Channel × Band Matrix" if raw else "Feature × Band Matrix (Top 16)",
+        )
+        st.pyplot(fig)
+        plt.close(fig)
+
+    st.caption(f"Matrix displays `{len(visible)}` of `{len(rhythms)}` series.")
+    with st.expander("Full spectral power matrix"):
+        st.dataframe(
+            rhythms,
+            width="stretch",
+            column_config={
+                band: st.column_config.NumberColumn(band.title(), format="%.4f")
+                for band in rhythms.columns
+            },
+        )
+
+
+def render_prediction_result(result: dict, features_list: list[float], row_idx: int) -> None:
+    state = str(result["prediction"])
+    confidence = float(result.get("confidence", 0.0))
+    variant = semantic_badge_variant(state)
+    st.html(
+        f'<div class="clinical-header" style="margin-top:0.25rem;">'
+        f'  <div class="clinical-header-title">'
+        f'    <div class="eyebrow">INFERENCE OUTPUT · ROW #{row_idx}</div>'
+        f'    <h1 style="font-size:1.2rem;">{escape(state)}</h1>'
+        f"  </div>"
+        f'  <div class="clinical-badges">'
+        f'    <span class="clinical-badge clinical-badge--{variant}">CONFIDENCE · {confidence:.2%}</span>'
+        f"  </div>"
+        f"</div>"
+    )
+    readout({
+        "Confidence": f"{confidence:.2%}",
+        "Class index": str(result.get("class_index", 0)),
+        "Vector mean": f"{np.mean(features_list):.4f}",
+        "Vector SD": f"{np.std(features_list):.4f}",
+    })
+    st.caption(f"Model: `{result.get('model_used', 'Unknown')}` · Source row: `{row_idx}`")
+
+    probabilities = result.get("probabilities", {})
+    if probabilities:
+        labels = list(probabilities.keys())
+        values = [float(probabilities[k]) * 100.0 for k in labels]
+        bar_colors = []
+        for lbl in labels:
+            v = semantic_badge_variant(lbl)
+            bar_colors.append(
+                ALERT if v == "alert" else (TRACE_NAVY if v == "watch" else TRACE_TEAL)
+            )
+        fig = go.Figure(
+            go.Bar(
+                x=values,
+                y=labels,
+                orientation="h",
+                marker={"color": bar_colors, "line": {"color": BORDER, "width": 1}},
+                text=[f"{v:.2f}%" for v in values],
+                textposition="outside",
+                hovertemplate="<b>%{y}</b><br>Probability: %{x:.2f}%<extra></extra>",
+            )
+        )
+        fig.update_xaxes(title_text="Posterior Probability (%)", range=[0, 112])
+        fig.update_yaxes(title_text="", autorange="reversed")
+        apply_plotly_theme(fig, height=205, margin={"l": 125, "r": 36, "t": 14, "b": 38})
+        st.plotly_chart(fig, width="stretch", theme=None)
+
+    report = (
+        EEGInterpreter.get_clinical_report(state)
+        if ANALYTICS_AVAILABLE and hasattr(EEGInterpreter, "get_clinical_report")
+        else fallback_clinical_report(state)
+    )
+    recs_html = "".join(f"<li>{escape(rec)}</li>" for rec in report["recommendations"])
+    st.html(
+        '<div class="protocol-card">'
+        f'<h4>Clinical interpretation · {escape(str(report["status_ru"]))}</h4>'
+        f'<p>{escape(str(report["summary"]))}</p>'
+        f"<ul>{recs_html}</ul>"
+        "</div>"
+    )
+
+
+def show_prediction(frame: pd.DataFrame, endpoint: str, row_idx: int) -> None:
+    row = frame.iloc[row_idx]
+    features_series = row.drop(["Label", "label"], errors="ignore")
+    try:
+        features_list = [float(val) for val in features_series.values]
+    except (ValueError, TypeError):
+        st.error("Inference requires a numeric feature row.")
+        return
+    if len(features_list) < MODEL_FEATURE_COUNT:
+        features_list.extend([0.0] * (MODEL_FEATURE_COUNT - len(features_list)))
+    elif len(features_list) > MODEL_FEATURE_COUNT:
+        features_list = features_list[:MODEL_FEATURE_COUNT]
+
+    with st.spinner("Requesting inference"):
+        try:
+            response = request_prediction(endpoint, features_list)
+        except requests.Timeout:
+            st.error("Inference request timed out.")
+            return
+        except requests.RequestException:
+            st.error("Inference request failed. Check the API endpoint.")
+            return
+    if response.status_code != 200:
+        st.error(f"Inference failed: HTTP {response.status_code}.")
+        return
+
+    try:
+        result = response.json()
+    except ValueError:
+        st.error("Invalid prediction response.")
+        return
+    if not isinstance(result, dict) or not isinstance(result.get("prediction"), str):
+        st.error("Prediction missing from API response.")
+        return
+
+    st.session_state["last_prediction"] = result
+    st.session_state["last_prediction_row"] = row_idx
+    st.session_state["last_prediction_features"] = features_list
+    st.rerun()
+
+
+with st.sidebar:
+    st.html('<div class="rail-title">Acquisition & Input</div>')
+    source_options = [CSV_SOURCE, SYNTHETIC_SOURCE]
+    demo_requested = st.query_params.get(DEMO_QUERY_PARAM) == DEMO_QUERY_VALUE
+    data_source = st.selectbox("Source", source_options, index=1 if demo_requested else 0)
+    synthetic_mode = data_source == SYNTHETIC_SOURCE
+    if synthetic_mode:
+        state_name = st.selectbox("Signal state", ["Relax", "Concentration", "Fatigue"])
+        fs = st.number_input("Sampling rate (Hz)", 64, 256, 128, step=8)
+        duration_s = st.slider("Duration (s)", 2.0, 10.0, 4.0, 0.5)
+        noise = st.slider("Noise (RMS fraction)", 0.0, 0.5, 0.25, 0.05)
+        seed = st.number_input("Random seed", 0, 2_147_483_647, 42)
+        api_url = os.getenv("API_URL", "http://127.0.0.1:8000")
+    else:
+        uploaded_file = st.file_uploader("Feature table (CSV)", type=["csv"])
+        fs = st.number_input("Sampling rate (Hz)", 1, 2048, 128)
+        with st.expander("Inference endpoint"):
+            api_url = st.text_input("API address", os.getenv("API_URL", "http://127.0.0.1:8000"))
 
 df = None
 if synthetic_mode:
     if ANALYTICS_AVAILABLE:
         df = load_synthetic_data(
-            float(duration_s),
-            int(fs),
-            state_key,
-            float(noise),
-            int(seed),
-        )
-        st.success(
-            f"✅ Synthetic EEG capture generated: **{df.shape[0]}** samples × "
-            f"**{df.shape[1]}** columns ({state_name}, {duration_s:g} s at {int(fs)} Hz)"
+            float(duration_s), int(fs), state_name.lower(), float(noise), int(seed)
         )
     else:
-        st.error("❌ The analytics module is unavailable, so the synthetic sandbox cannot start.")
+        st.error("Synthetic generator unavailable.")
 elif uploaded_file is not None:
-    df = load_csv_data(uploaded_file.getvalue(), uploaded_file.name)
-    st.success(f"✅ File loaded: **{df.shape[0]}** rows × **{df.shape[1]}** columns")
-elif os.path.exists(LOCAL_DATASET):
-    df = load_local_dataset(LOCAL_DATASET, int(os.path.getmtime(LOCAL_DATASET)))
-    st.info(f"📂 Local dataset found: {LOCAL_DATASET} — **{df.shape[0]}** records")
+    try:
+        df = load_csv_data(uploaded_file.getvalue(), uploaded_file.name)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeDecodeError):
+        st.error("Cannot read feature table. Supply a UTF-8 CSV with a header and data rows.")
+        st.stop()
+elif (ROOT / LOCAL_DATASET).is_file():
+    dataset = ROOT / LOCAL_DATASET
+    df = load_local_dataset(str(dataset), dataset.stat().st_mtime_ns)
 
+last_prediction = None if synthetic_mode else st.session_state.get("last_prediction")
+render_clinical_header(
+    synthetic_mode=synthetic_mode,
+    state_label=state_name if synthetic_mode else "CSV",
+    last_prediction=last_prediction,
+)
 
-# ─── FEATURE GROUPING UTILS ──────────────────────────────────────────────────
-def get_feature_groups(columns: list[str]) -> dict[str, dict]:
-    """Group feature columns by type and attach a description."""
-    groups = {}
-    for col in columns:
-        if col.lower() in ['label', 'id', 'unnamed: 0']:
-            continue
-        parts = col.split('_')
-        if len(parts) > 1 and parts[-1].isdigit():
-            base = '_'.join(parts[:-1])
-            idx = parts[-1]
+if df is None or df.empty:
+    st.info("No records loaded. Select a synthetic capture or supply a CSV feature table.")
+    st.stop()
+
+channels = [
+    c
+    for c in df.select_dtypes(include=[np.number])
+    if c.lower() not in ("label", "id", "unnamed: 0")
+]
+
+if synthetic_mode:
+    readout({
+        "Source mode": "Synthetic EEG",
+        "Sampling rate": f"{int(fs)} Hz",
+        "Window": f"{len(df) / fs:.1f} s · {len(df):,} smp",
+        "Active model": "Standby (Raw EEG)",
+        "Classification": f"Preset: {state_name}",
+        "Confidence": "—",
+    })
+else:
+    active_model = str(last_prediction.get("model_used", "XGBoost")) if last_prediction else "XGBoost · 98.06%"
+    pred_text = str(last_prediction.get("prediction", "Awaiting run")) if last_prediction else "Awaiting run"
+    conf_text = f"{float(last_prediction.get('confidence', 0.0)):.2%}" if last_prediction else "—"
+    readout({
+        "Source mode": "CSV feature table",
+        "Sampling rate": f"{int(fs)} Hz",
+        "Records": f"{len(df):,} × {len(channels)}",
+        "Active model": active_model,
+        "Classification": pred_text,
+        "Confidence": conf_text,
+    })
+
+st.sidebar.html('<div class="rail-title">Channel & Feature Rail</div>')
+selected_channels: list[str] = []
+selected_group: str | None = None
+feature_group_map: dict[str, list[str]] = {}
+if synthetic_mode:
+    selected_channels = st.sidebar.multiselect("Visible channels", channels, default=channels)
+else:
+    feature_group_map = feature_groups(channels)
+    if feature_group_map:
+        selected_group = st.sidebar.selectbox("Feature group", list(feature_group_map))
+        selected_channels = st.sidebar.multiselect(
+            "Visible features",
+            feature_group_map[selected_group],
+            default=feature_group_map[selected_group][:4],
+        )
+
+st.sidebar.html('<div class="rail-title">Clinical Protocol</div>')
+st.sidebar.caption("Research & evaluation workstation. Not a diagnostic medical device.")
+
+signal_tab, psd_tab, inference_tab, diag_tab = st.tabs([
+    "EEG Trace Viewer",
+    "Spectral Band Power (PSD)",
+    "Inference & Confidence",
+    "Validation Diagnostics",
+])
+
+with signal_tab:
+    if synthetic_mode:
+        panel_heading(
+            "EEG Trace Viewer",
+            f"Synthetic {state_name} · {len(selected_channels)} ch · {int(fs)} Hz · Shared µV scale",
+        )
+        if selected_channels:
+            with st.container(border=True):
+                show_waveforms_plotly(df, selected_channels, int(fs))
+            with st.container(border=True):
+                panel_heading("Channel Amplitude Summary", "Microvolt statistics across active window")
+                show_channel_amplitude_table(df, selected_channels)
         else:
-            base = col
-            idx = '0'
-
-        if base not in groups:
-            groups[base] = {'cols': [], 'indices': [], 'desc': _describe_feature(base)}
-        groups[base]['cols'].append(col)
-        groups[base]['indices'].append(idx)
-    return groups
-
-
-def _describe_feature(base: str) -> str:
-    """Return a human-readable description for an engineered feature."""
-    descs = {
-        'lag1_mean': 'Signal mean (lag=1)',
-        'lag1_mean_d_h2h1': 'Difference of means between hemispheres (h2−h1)',
-        'lag1_mean_d_n2n1': 'Difference of means between zones (n2−n1)',
-        'lag1_mean_q1': '1st quartile (25th percentile)',
-        'lag1_mean_q2': 'Median (50th percentile)',
-        'lag1_mean_q3': '3rd quartile (75th percentile)',
-        'lag1_mean_d_q1q2': 'Interquartile range Q1−Q2',
-        'lag1_mean_d_q1q3': 'Interquartile range Q1−Q3 (IQR)',
-        'lag1_mean_d_q1q4': 'Full range Q1−Q4',
-        'lag1_mean_d_q2q3': 'Interquartile range Q2−Q3',
-        'lag1_std': 'Standard deviation (lag=1)',
-        'lag1_min': 'Minimum value (lag=1)',
-        'lag1_max': 'Maximum value (lag=1)',
-    }
-    return descs.get(base, f'Feature: {base}')
-
-
-def fallback_clinical_report(state_name: str) -> dict:
-    """Fallback report generator used when analytics.py is unavailable."""
-    state_lower = str(state_name).lower()
-    if 'concentration' in state_lower or 'focus' in state_lower or '1' in state_lower:
-        return {
-            'status_ru': 'Concentration',
-            'color': 'focus',
-            'summary': 'Sustained beta activity is observed. This is a state of pronounced mental effort and task solving.',
-            'recommendations': [
-                'This is an ideal moment for complex analytical tasks.',
-                'Take a short break after 25-30 minutes to prevent overfatigue.'
-            ]
-        }
-    elif 'fatigue' in state_lower or '2' in state_lower:
-        return {
-            'status_ru': 'Mental fatigue',
-            'color': 'fatigue',
-            'summary': 'Slowed rhythms (theta/delta) dominate. There are signs of reduced cognitive resources and exhaustion.',
-            'recommendations': [
-                'A 15-20 minute break is recommended.',
-                'Change the activity type or perform breathing exercises.'
-            ]
-        }
+            st.info("Select at least one channel in the Channel & Feature Rail.")
     else:
-        return {
-            'status_ru': 'Relaxation / Neutral',
-            'color': 'normal',
-            'summary': 'Stable alpha activity. A resting state without high cognitive load.',
-            'recommendations': [
-                'This state is optimal for learning new information and resting.',
-                'Maintain a comfortable working atmosphere.'
-            ]
-        }
+        panel_heading(
+            "EEG Trace Viewer",
+            f"Engineered feature epochs · {len(selected_channels)} series · Offset 3.0",
+        )
+        st.caption("Engineered features plotted by epoch row; not a raw microvolt EEG waveform.")
+        if feature_group_map:
+            if selected_channels:
+                with st.container(border=True):
+                    show_feature_traces(df, selected_channels)
+                if selected_group:
+                    st.caption(
+                        f"{feature_description(selected_group)} · `{min(200, len(df))}` epochs · "
+                        "Vertical offset: `3` units per series"
+                    )
+            else:
+                st.info("Select at least one feature in the Channel & Feature Rail.")
+            with st.expander("Feature schema index"):
+                st.dataframe(
+                    pd.DataFrame([
+                        {"Group": base, "Measure": feature_description(base), "Columns": ", ".join(cols)}
+                        for base, cols in feature_group_map.items()
+                    ]),
+                    hide_index=True,
+                    width="stretch",
+                )
 
+    with st.expander("Acquisition data preview"):
+        st.dataframe(df.head(12), width="stretch")
 
-# ─── MAIN ────────────────────────────────────────────────────────────────────
-if df is not None:
-    st.markdown('<div class="kaggle-section">📋 Data preview</div>', unsafe_allow_html=True)
-    st.dataframe(df.head(12), width="stretch", height=280)
-    st.markdown(f'<div class="kaggle-caption">First 12 of {len(df)} rows</div>', unsafe_allow_html=True)
-
-    st.markdown("---")
-    tab_vis, tab_analys, tab_rhythms = st.tabs([
-        "📊 Signal distribution",
-        "⚙️ State classification",
-        "🧠 Spectral analysis"
-    ])
-
-    # ─── TAB 1: SIGNALS ────────────────────────────────────────────────────
-    with tab_vis:
-        st.markdown('<div class="kaggle-section">Dataset metrics</div>', unsafe_allow_html=True)
-
-        m1, m2, m3, m4 = st.columns(4)
-        numerical_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-        clean_channels = [c for c in numerical_cols if c.lower() not in ['label', 'id', 'unnamed: 0']]
-        entity_label = "Channels" if synthetic_mode else "Features"
-
-        with m1:
-            st.markdown(f'<div class="metric-card"><div class="metric-value">{df.shape[0]:,}</div><div class="metric-label">Total samples</div></div>', unsafe_allow_html=True)
-        with m2:
-            st.markdown(f'<div class="metric-card"><div class="metric-value">{len(clean_channels)}</div><div class="metric-label">{entity_label}</div></div>', unsafe_allow_html=True)
-        with m3:
-            st.markdown(f'<div class="metric-card"><div class="metric-value">{int(fs)}</div><div class="metric-label">Sampling rate (Hz)</div></div>', unsafe_allow_html=True)
-        with m4:
-            duration = len(df) / fs if fs > 0 else 0
-            st.markdown(f'<div class="metric-card"><div class="metric-value">{duration:.1f}s</div><div class="metric-label">Duration</div></div>', unsafe_allow_html=True)
-
+with psd_tab:
+    panel_heading(
+        "Spectral Band Power (PSD)",
+        f"Welch periodogram · Hann window · {int(fs)} Hz",
+    )
+    st.caption(
+        "Welch PSD estimate integrated across clinical frequency bands (Delta, Theta, Alpha, Beta, Gamma)."
+        if synthetic_mode
+        else "Welch spectral estimate across engineered feature columns; not physiological EEG power."
+    )
+    if ANALYTICS_AVAILABLE:
         if synthetic_mode:
-            st.markdown('<div class="kaggle-section">Raw EEG channels</div>', unsafe_allow_html=True)
-            st.info(
-                "This sandbox generates raw synthetic EEG channels, not the engineered "
-                "feature table required by the classifier. Explore the signal below and "
-                "use the spectral analysis tab for rhythm metrics."
+            if selected_channels:
+                show_band_power(df, int(fs), raw=True, selected_channels=selected_channels)
+            else:
+                st.info("Select at least one channel in the Channel & Feature Rail.")
+        else:
+            if st.button("Compute band power", key="calc_rhythms", type="primary"):
+                st.session_state["csv_psd_ready"] = True
+            if st.session_state.get("csv_psd_ready"):
+                show_band_power(df, int(fs), raw=False)
+    else:
+        st.info("Spectral analyzer unavailable.")
+
+with inference_tab:
+    panel_heading("Inference & Confidence", "FastAPI POST /predict · 989-feature contract")
+    if synthetic_mode:
+        st.info(CLASSIFICATION_DISABLED_MESSAGE)
+        st.caption(
+            "Raw 4-channel synthetic signals remain isolated in the spectral sandbox and are never routed to the 989-feature classifier."
+        )
+    else:
+        st.caption("Submits one CSV feature epoch (zero-padded to 989 features if needed) to the FastAPI inference endpoint.")
+        ctrl_left, ctrl_right = st.columns([1.2, 2.8], vertical_alignment="bottom")
+        with ctrl_left:
+            selection_mode = st.segmented_control(
+                "Epoch selection",
+                ["Random epoch", "Row index"],
+                default="Random epoch",
+                key="inference_row_mode",
+            )
+        with ctrl_right:
+            if selection_mode == "Row index":
+                target_row = int(
+                    st.number_input("Epoch row index", 0, max(0, len(df) - 1), 0, step=1)
+                )
+            else:
+                target_row = int(np.random.randint(0, len(df)))
+                st.caption(f"Next run samples a random row from `0` to `{len(df) - 1}`.")
+
+        if st.button("Classify epoch", type="primary"):
+            show_prediction(df, api_url, target_row)
+
+        if st.session_state.get("last_prediction"):
+            render_prediction_result(
+                st.session_state["last_prediction"],
+                st.session_state.get("last_prediction_features", []),
+                int(st.session_state.get("last_prediction_row", 0)),
             )
 
-            if clean_channels:
-                selected_channels = st.multiselect(
-                    "Select channels to display:",
-                    clean_channels,
-                    default=clean_channels,
-                )
+with diag_tab:
+    panel_heading(
+        "Validation Diagnostics",
+        "XGBoost · 98.06% mean accuracy · Row-level 5-fold StratifiedKFold",
+    )
+    readout({
+        "Primary Classifier": "XGBoost",
+        "CV Mean Accuracy": "98.06%",
+        "CV Protocol": "5-Fold StratifiedKFold (seed=42)",
+        "Feature Schema": f"{MODEL_FEATURE_COUNT} features",
+        "Split Scope": "Row-level (no subject IDs)",
+    })
+    st.caption(
+        "Validation folds are stratified across rows (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`), "
+        "not subject-held-out because `mental-state.csv` contains no subject identifiers."
+    )
 
-                if selected_channels:
-                    fig, ax = plt.subplots(figsize=(14, 4.5))
-                    time_axis = np.arange(len(df)) / max(int(fs), 1)
-                    for channel in selected_channels:
-                        ax.plot(
-                            time_axis,
-                            df[channel].to_numpy(),
-                            label=channel,
-                            linewidth=1.0,
-                            alpha=0.9,
-                        )
-
-                    ax.set_title(
-                        f"Synthetic EEG capture ({duration_s:g} s at {int(fs)} Hz)",
-                        fontsize=13,
-                        fontweight='bold',
-                        pad=12,
-                        color='#1A1A1A',
-                    )
-                    ax.set_xlabel("Time (s)", fontsize=10, color='#555')
-                    ax.set_ylabel("Amplitude (µV)", fontsize=10, color='#555')
-                    ax.legend(loc='upper right', frameon=True, fancybox=False, fontsize=8,
-                              title="Channels", title_fontsize=9)
-                    ax.spines['top'].set_visible(False)
-                    ax.spines['right'].set_visible(False)
-                    ax.spines['left'].set_color('#CCC')
-                    ax.spines['bottom'].set_color('#CCC')
-                    ax.tick_params(colors='#555')
-                    ax.set_facecolor('#FFFFFF')
-                    fig.patch.set_facecolor('#FFFFFF')
-                    plt.tight_layout()
-                    st.pyplot(fig)
-                    plt.close(fig)
-                    st.markdown(
-                        f'<div class="kaggle-caption">State: {state_name} · noise: {noise:.2f} · seed: {int(seed)}</div>',
-                        unsafe_allow_html=True,
-                    )
-        else:
-            feature_groups = get_feature_groups(clean_channels)
-
-            st.markdown('<div class="kaggle-section">Feature structure</div>', unsafe_allow_html=True)
-            st.info("""
-            **About the dataset:** these are not raw EEG signals but **statistical features** extracted with the method of Jordan Bird et al. (IEEE 2018).
-            Each column is an aggregated characteristic for one epoch.
-            """)
-
-            with st.expander("📖 Feature descriptions (click to expand)", expanded=False):
-                for base, info in feature_groups.items():
-                    cols_str = ', '.join(info['cols'][:4])
-                    if len(info['cols']) > 4:
-                        cols_str += f' ... and {len(info["cols"]) - 4} more'
-                    st.markdown(
-                        f'<div class="feature-group">'
-                        f'<div class="feature-group-title">{base}</div>'
-                        f'<div class="feature-group-desc">{info["desc"]}</div>'
-                        f'<div class="feature-list">Columns: {cols_str}</div>'
-                        f'</div>',
-                        unsafe_allow_html=True
-                    )
-
-            st.markdown('<div class="kaggle-section">Feature visualization</div>', unsafe_allow_html=True)
-
-            group_names = list(feature_groups.keys())
-            if group_names:
-                selected_group = st.selectbox(
-                    "Select a feature group:",
-                    group_names,
-                    format_func=lambda x: f"{x} — {feature_groups[x]['desc'][:50]}..."
-                )
-
-                if selected_group:
-                    group_info = feature_groups[selected_group]
-                    available_cols = group_info['cols']
-
-                    st.caption(f"**{group_info['desc']}** — {len(available_cols)} features available")
-
-                    selected_features = st.multiselect(
-                        "Select specific features to display:",
-                        available_cols,
-                        default=available_cols[:min(4, len(available_cols))],
-                        help="You can choose any number of features"
-                    )
-
-                    if selected_features:
-                        fig, ax = plt.subplots(figsize=(14, 5))
-                        sns.set_theme(style="ticks")
-                        colors = plt.cm.tab10(np.linspace(0, 1, len(selected_features)))
-
-                        for i, (col, color) in enumerate(zip(selected_features, colors)):
-                            offset = i * 3
-                            values = df[col][:min(200, len(df))].values
-                            ax.plot(values + offset, label=col, linewidth=1.5, alpha=0.85, color=color)
-
-                        ax.set_title(f"{group_info['desc']} (200-sample epoch)",
-                                    fontsize=13, fontweight='bold', pad=12, color='#1A1A1A')
-                        ax.set_xlabel("Epoch number", fontsize=10, color='#555')
-                        ax.set_ylabel("Feature value + offset", fontsize=10, color='#555')
-                        ax.legend(loc='upper right', frameon=True, fancybox=False, fontsize=8,
-                                 title="Features", title_fontsize=9)
-                        ax.spines['top'].set_visible(False)
-                        ax.spines['right'].set_visible(False)
-                        ax.spines['left'].set_color('#CCC')
-                        ax.spines['bottom'].set_color('#CCC')
-                        ax.tick_params(colors='#555')
-                        ax.set_facecolor('#FFFFFF')
-                        fig.patch.set_facecolor('#FFFFFF')
-                        plt.tight_layout()
-                        st.pyplot(fig)
-                        plt.close(fig)
-                        st.markdown(f'<div class="kaggle-caption">Group: {selected_group} — {group_info["desc"]}</div>', unsafe_allow_html=True)
-
-    # ─── TAB 2: CLASSIFICATION ─────────────────────────────────────────────
-    with tab_analys:
-        st.markdown('<div class="kaggle-section">Machine classification</div>', unsafe_allow_html=True)
-
-        if synthetic_mode:
-            st.info(CLASSIFICATION_DISABLED_MESSAGE)
-        else:
-            st.write("The system draws a random record from the data and sends the feature vector to the classifier.")
-
-            col_btn, _ = st.columns([1, 3])
-            with col_btn:
-                classify_btn = st.button("▶ Run classification", width="stretch")
-
-            if classify_btn:
-                rand_idx = np.random.randint(0, len(df))
-                row = df.iloc[rand_idx]
-                # Drop only the target label (Label / label).
-                features_series = row.drop(['Label', 'label'], errors='ignore')
-                features_list = [float(val) for val in features_series.values]
-
-                # Guarantee exactly MODEL_FEATURE_COUNT features for the model.
-                if len(features_list) < MODEL_FEATURE_COUNT:
-                    features_list.extend([0.0] * (MODEL_FEATURE_COUNT - len(features_list)))
-                elif len(features_list) > MODEL_FEATURE_COUNT:
-                    features_list = features_list[:MODEL_FEATURE_COUNT]
-
-                mean_val = float(np.mean(features_list))
-                std_val = float(np.std(features_list))
-
-                with st.spinner("Querying the classifier..."):
-                    try:
-                        response = request_prediction(api_url, features_list)
-
-                        if response.status_code == 200:
-                            res = response.json()
-                            pred_state = res.get("prediction", "Unknown")
-                            confidence = res.get("confidence", 0.0)
-                            model_used = res.get("model_used", "ML Model")
-                            class_idx = res.get("class_index", 0)
-                            probabilities = res.get("probabilities", {})
-
-                            if ANALYTICS_AVAILABLE and hasattr(EEGInterpreter, 'get_clinical_report'):
-                                report = EEGInterpreter.get_clinical_report(pred_state)
-                            else:
-                                report = fallback_clinical_report(pred_state)
-
-                            badge_class = f"badge-{report.get('color', 'neutral')}"
-                            block_class = f"info-block-{report.get('color', 'normal')}"
-
-                            st.markdown("---")
-
-                            col_res1, col_res2 = st.columns([1, 2])
-
-                            with col_res1:
-                                st.markdown('<div class="kaggle-section">Result</div>', unsafe_allow_html=True)
-                                st.markdown(f'<span class="badge {badge_class}">{report["status_ru"]}</span>', unsafe_allow_html=True)
-                                st.write("")
-
-                                st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#20BEFF;">{confidence*100:.2f}%</div><div class="metric-label">Model confidence</div></div>', unsafe_allow_html=True)
-
-                                st.write("")
-                                st.markdown("**Sample metrics:**")
-                                st.markdown(f"- Model: `{model_used}`")
-                                st.markdown(f"- Class index: `{class_idx}`")
-                                st.markdown(f"- Vector mean: `{mean_val:.4f}`")
-                                st.markdown(f"- Vector standard deviation: `{std_val:.4f}`")
-
-                                if probabilities:
-                                    st.write("")
-                                    st.markdown("**Probability distribution:**")
-                                    for k, v in probabilities.items():
-                                        st.progress(float(v), text=f"{k}: {v*100:.1f}%")
-
-                            with col_res2:
-                                st.markdown('<div class="kaggle-section">Clinical interpretation</div>', unsafe_allow_html=True)
-                                st.markdown(f'<div class="info-block {block_class}"><strong>Physiological summary:</strong><br>{report["summary"]}</div>', unsafe_allow_html=True)
-
-                                st.markdown("**Recommendations:**")
-                                for rec in report.get("recommendations", []):
-                                    st.markdown(f"- {rec}")
-
-                        else:
-                            st.error(f"Server error: HTTP {response.status_code} — {response.text}")
-                    except requests.exceptions.ConnectionError:
-                        st.error("🔌 Connection error. Make sure api.py is running.")
-                    except requests.exceptions.Timeout:
-                        st.error("⏱ Request timed out.")
-
-    # ─── TAB 3: RHYTHMS ────────────────────────────────────────────────────
-    with tab_rhythms:
-        st.markdown('<div class="kaggle-section">Spectral rhythm analysis</div>', unsafe_allow_html=True)
-        st.write("Estimates spectral power density in standard frequency bands (Welch method).")
-
-        col_btn2, _ = st.columns([1, 3])
-        with col_btn2:
-            rhythm_btn = st.button("▶ Compute rhythms", key="calc_rhythms", width="stretch")
-
-        if rhythm_btn:
-            if not ANALYTICS_AVAILABLE:
-                st.warning("⚠️ The analytics.py module was not found. A simplified spectrum demonstration is shown.")
+    if st.checkbox("Show SHAP Feature Attribution", value=True):
+        st.caption("Archived global XGBoost SHAP attribution figures from `output/` (not per-input explanations).")
+        left, right = st.columns(2)
+        for panel, name, label in [
+            (left, "05_shap_importance.png", "SHAP Feature Attribution — Global Importance"),
+            (right, "06_shap_summary.png", "SHAP Feature Attribution — Class Polarity"),
+        ]:
+            path = ROOT / "output" / name
+            if path.is_file():
+                panel.image(str(path), caption=label)
             else:
-                with st.spinner("Computing spectral power..."):
-                    try:
-                        rhythm_df = EEGRhythmAnalyzer.analyze_channels(df, fs=fs)
-                        mean_rhythms = EEGRhythmAnalyzer.get_mean_rhythms(df, fs=fs)
-                        summary = EEGRhythmAnalyzer.get_rhythm_summary(df, fs=fs)
+                panel.caption(f"{label}: export unavailable.")
 
-                        st.markdown("---")
-                        st.markdown('<div class="kaggle-section">Power by band</div>', unsafe_allow_html=True)
-
-                        r1, r2, r3, r4, r5 = st.columns(5)
-                        rhythm_data = [
-                            ('Delta', 'delta', '0.5–4 Hz', '#8B5CF6'),
-                            ('Theta', 'theta', '4–8 Hz', '#6366F1'),
-                            ('Alpha', 'alpha', '8–13 Hz', '#10B981'),
-                            ('Beta', 'beta', '13–30 Hz', '#3B82F6'),
-                            ('Gamma', 'gamma', '30–45 Hz', '#F59E0B'),
-                        ]
-
-                        for col, (label, key, band, color) in zip([r1, r2, r3, r4, r5], rhythm_data):
-                            with col:
-                                val = mean_rhythms.get(key, 0.0)
-                                st.markdown(f'<div class="metric-card" style="border-top: 3px solid {color};"><div style="font-size:0.75rem; color:#666; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">{label}</div><div style="font-size:0.65rem; color:#999; margin-bottom:0.5rem;">{band}</div><div class="metric-value" style="font-size:1.5rem;">{val:.4f}</div><div class="metric-label">µV²/Hz</div></div>', unsafe_allow_html=True)
-
-                        st.write("")
-
-                        dom = str(summary.get('dominant_rhythm', 'N/A')).upper()
-                        dom_val = summary.get('dominant_value', 0.0)
-                        total = summary.get('total_power', 0.0)
-                        st.markdown(f'<div class="info-block" style="background:#F0F7FF; border-left-color:#3B82F6;"><strong>Dominant rhythm:</strong> <span style="font-size:1.1rem; font-weight:700; color:#1E40AF;">{dom}</span> (power {dom_val} µV²/Hz) · Total power: <strong>{total:.4f}</strong> µV²/Hz</div>', unsafe_allow_html=True)
-
-                        st.markdown("---")
-
-                        st.markdown('<div class="kaggle-section">Power by channel</div>', unsafe_allow_html=True)
-                        st.dataframe(rhythm_df.style.format("{:.6f}").background_gradient(cmap='YlGnBu', axis=1), width="stretch", height=350)
-
-                        st.markdown("---")
-
-                        st.markdown('<div class="kaggle-section">Mean spectral power</div>', unsafe_allow_html=True)
-                        fig2, ax2 = plt.subplots(figsize=(10, 4.5))
-                        fig2.patch.set_facecolor('#FFFFFF')
-                        ax2.set_facecolor('#FFFFFF')
-                        labels = [r[0] for r in rhythm_data]
-                        values = [mean_rhythms.get(r[1], 0.0) for r in rhythm_data]
-                        colors = [r[3] for r in rhythm_data]
-
-                        bars = ax2.bar(labels, values, color=colors, edgecolor='white', linewidth=1.5, width=0.6)
-                        ax2.set_ylabel("Power (µV²/Hz)", fontsize=10, color='#555')
-                        ax2.set_title("Mean spectral power across all channels", fontsize=12, fontweight='bold', pad=10, color='#1A1A1A')
-                        ax2.spines['top'].set_visible(False)
-                        ax2.spines['right'].set_visible(False)
-                        ax2.spines['left'].set_color('#CCC')
-                        ax2.spines['bottom'].set_color('#CCC')
-                        ax2.tick_params(colors='#555')
-                        ax2.grid(axis='y', alpha=0.3, color='#E0E0E0')
-
-                        for bar in bars:
-                            height = bar.get_height()
-                            ax2.annotate(f'{height:.4f}', xy=(bar.get_x() + bar.get_width()/2, height), xytext=(0, 4), textcoords="offset points", ha='center', va='bottom', fontsize=9, fontweight='bold', color='#333')
-
-                        plt.tight_layout()
-                        st.pyplot(fig2)
-                        plt.close(fig2)
-
-                        st.markdown('<div class="kaggle-section">Heatmap</div>', unsafe_allow_html=True)
-                        fig3, ax3 = plt.subplots(figsize=(10, max(4, len(rhythm_df)*0.45)))
-                        fig3.patch.set_facecolor('#FFFFFF')
-                        ax3.set_facecolor('#FFFFFF')
-                        sns.heatmap(rhythm_df, annot=True, fmt=".4f", cmap="YlGnBu", ax=ax3, cbar_kws={'label': 'µV²/Hz', 'shrink': 0.8}, linewidths=0.5, linecolor='#E0E0E0')
-                        ax3.set_title("Spectral power: channels × frequency bands", fontsize=12, fontweight='bold', pad=12, color='#1A1A1A')
-                        ax3.set_xlabel("Frequency band", fontsize=10, color='#555')
-                        ax3.set_ylabel("EEG channel", fontsize=10, color='#555')
-                        ax3.tick_params(colors='#555')
-                        plt.tight_layout()
-                        st.pyplot(fig3)
-                        plt.close(fig3)
-
-                    except Exception as e:
-                        st.error(f"Analysis error: {str(e)}")
-                        st.exception(e)
-
-else:
-    st.markdown('<div style="text-align:center; padding:4rem 2rem; color:#888;"><div style="font-size:3rem; margin-bottom:1rem;">📂</div><div style="font-size:1.2rem; font-weight:600; color:#555; margin-bottom:0.5rem;">No data loaded</div><div style="font-size:0.9rem;">Upload a CSV file or place mental-state.csv in the project folder.</div></div>', unsafe_allow_html=True)
+    with st.expander("EDA & Benchmark Diagnostic Figures"):
+        eda_left, eda_right = st.columns(2)
+        for panel, name, label in [
+            (eda_left, "01_eda_overview.png", "EDA Overview (Correlation, PCA, t-SNE, Variance)"),
+            (eda_right, "02_feature_distributions.png", "Class Feature Distributions (Top 6)"),
+            (eda_left, "03_model_comparison.png", "5-Fold CV Model Comparison & Confusion Matrices"),
+            (eda_right, "04_feature_importance.png", "Tree-Based Feature Importance (RF vs XGBoost)"),
+        ]:
+            path = ROOT / "output" / name
+            if path.is_file():
+                panel.image(str(path), caption=label)
+            else:
+                panel.caption(f"{label}: export unavailable.")

@@ -2,12 +2,22 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
+from telemetry_style import (
+    BORDER,
+    INTENSITY,
+    PRIMARY,
+    SERIES,
+    TRACE_NAVY,
+    TRACE_TEAL,
+    apply_plot_theme,
+    style_calibration_axes,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
-from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+from sklearn.metrics import confusion_matrix, accuracy_score
 
 try:
     from xgboost import XGBClassifier
@@ -15,7 +25,7 @@ try:
 except ImportError:
     XGB_AVAILABLE = False
 
-sns.set_theme(style="whitegrid")
+apply_plot_theme()
 
 print("Loading dataset...")
 try:
@@ -75,50 +85,55 @@ for i in range(5):
 
 print("\nSaving plots...")
 try:
-    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6), layout='constrained')
 
-    colors = ['#34495e', '#2ecc71', '#3498db']
+    bar_colors = [TRACE_TEAL if k == best_model_name else SERIES[i % len(SERIES)] for i, k in enumerate(results)]
     bars = axes[0].bar(
-        list(results.keys()), list(results.values()), 
-        color=colors[:len(results)], width=0.4, edgecolor='black'
+        list(results.keys()), list(results.values()),
+        color=bar_colors, width=0.44, edgecolor=BORDER
     )
-    axes[0].set_title('Model Accuracy Comparison', fontsize=12, fontweight='bold')
+    style_calibration_axes(axes[0], minor_x=False, minor_y=True)
+    axes[0].xaxis.grid(False)
+    axes[0].set_title('Model Accuracy Comparison')
     axes[0].set_ylabel('Accuracy (%)')
     axes[0].set_ylim(0, 110)
     for bar in bars:
         height = bar.get_height()
         axes[0].text(
-            bar.get_x() + bar.get_width()/2.0, height + 1, 
-            f'{height:.2f}%', ha='center', va='bottom', fontsize=9
+            bar.get_x() + bar.get_width() / 2.0, height + 1.5,
+            f'{height:.2f}%', ha='center', va='bottom', fontsize=9, color=PRIMARY
         )
 
     top_k = 10
     top_indices = indices[:top_k][::-1]
-    axes[1].barh(range(top_k), importances[top_indices], color='#9b59b6', edgecolor='black', height=0.6)
+    axes[1].barh(range(top_k), importances[top_indices], color=TRACE_NAVY, edgecolor=BORDER, height=0.6)
+    style_calibration_axes(axes[1], minor_x=True, minor_y=False)
+    axes[1].yaxis.grid(False)
     axes[1].set_yticks(range(top_k))
     axes[1].set_yticklabels([X.columns[i] for i in top_indices], fontsize=9)
     axes[1].set_xlabel('Importance score')
-    axes[1].set_title('Top 10 Feature Importances', fontsize=12, fontweight='bold')
+    axes[1].set_title('Top 10 Feature Importances')
 
-    plt.tight_layout()
-    plt.savefig('itmo_neuro_report.png', dpi=300)
+    plt.savefig('itmo_neuro_report.png', dpi=300, bbox_inches='tight')
+    plt.close(fig)
     print("Saved 'itmo_neuro_report.png'")
 
-    plt.figure(figsize=(7, 5))
+    fig_cm, ax_cm = plt.subplots(figsize=(7, 5), layout='constrained')
     best_model = models[best_model_name]
     y_pred_best = best_model.predict(X_test)
     cm = confusion_matrix(y_test, y_pred_best)
     sns.heatmap(
-        cm, annot=True, fmt='d', cmap='Blues', cbar=False,
+        cm, annot=True, fmt='d', cmap=INTENSITY, cbar=False, ax=ax_cm,
+        linewidths=0.6, linecolor=BORDER,
         xticklabels=list(target_mapping.values()),
         yticklabels=list(target_mapping.values()),
         annot_kws={"size": 11}
     )
-    plt.title(f'Confusion Matrix ({best_model_name})', fontsize=12, fontweight='bold')
-    plt.xlabel('Predicted')
-    plt.ylabel('Actual')
-    plt.tight_layout()
-    plt.savefig('confusion_matrix_itmo.png', dpi=300)
+    ax_cm.set_title(f'Confusion Matrix ({best_model_name})')
+    ax_cm.set_xlabel('Predicted')
+    ax_cm.set_ylabel('Actual')
+    plt.savefig('confusion_matrix_itmo.png', dpi=300, bbox_inches='tight')
+    plt.close(fig_cm)
     print("Saved 'confusion_matrix_itmo.png'")
 
 except Exception as e:

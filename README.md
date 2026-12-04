@@ -46,11 +46,11 @@ OK
 ## Live Dashboard Preview
 
 <p align="center">
-  <img src="./docs/screenshots/dashboard.png" alt="Synthetic EEG analytics dashboard (?demo=1)" width="100%" />
+  <img src="./docs/screenshots/dashboard.png" alt="Light clinical EEG Telemetry workstation showing acquisition controls, 6-cell telemetry readout, and four stacked synthetic EEG traces labeled AF3, F3, FC5, and T7." width="100%" />
 </p>
 
 <p align="center">
-  <em>Streamlit dashboard running the deterministic synthetic sandbox (<code>?demo=1</code>): raw <code>AF3</code>/<code>F3</code>/<code>FC5</code>/<code>T7</code> channels, dataset metrics, and Welch band analysis.</em>
+  <em>The EEG Trace Viewer in the Streamlit sandbox (<code>?demo=1</code>) shows a reproducible Relax capture: 512 samples per channel over 4 seconds at 128 Hz, plotted on a shared amplitude scale (µV) with channel amplitude statistics.</em>
 </p>
 
 <p align="center">
@@ -63,7 +63,7 @@ OK
 flowchart LR
     RAW["Synthetic / EEG Signals (AF3, F3, FC5, T7 · CSV 988 cols)"] --> FEAT["Spectral & Temporal Features (Welch PSD · 989-dim vector)"]
     FEAT --> MODEL["XGBoost Classifier (98.06% Row-Level Stratified 5-Fold CV · model.pkl)"]
-    MODEL --> API["FastAPI Inference (POST /predict) & SHAP Analysis"]
+    MODEL --> API["FastAPI Inference (POST /predict)"]
     RAW --> SANDBOX["Streamlit ?demo=1 Sandbox & Welch Band Plots"]
     API --> SANDBOX
 ```
@@ -151,7 +151,7 @@ The training script only takes the grouped CV branch when it detects a subject c
 | `quick_check.py` | Synthetic band check, 6-file AST parse, metadata &amp; live XGBoost inference | `python -B quick_check.py` (`--dataset`, `--api-url`, `--skip-model`) | `4/4 PASS` |
 | Compile &amp; CI | Syntax compile + import smoke + quick check + 45 unit tests (Python 3.14) | `python -m compileall -q analytics.py api.py dashboard.py neuro_project.py neuro_project_v2.py quick_check.py tests` | Pass |
 
-To retrain artifacts and export `output/` EDA/SHAP figures: `python neuro_project_v2.py`.
+Run `python neuro_project_v2.py` to retrain the model artifacts and regenerate all six figures in [`output/`](output/) (`01_eda_overview.png` through `06_shap_summary.png`).
 
 </details>
 
@@ -165,10 +165,10 @@ To retrain artifacts and export `output/` EDA/SHAP figures: `python neuro_projec
 ├── dashboard.py              # Streamlit UI (CSV and ?demo=1 synthetic modes)
 ├── quick_check.py            # Offline-first verification CLI
 ├── neuro_project.py          # Baseline scikit-learn experiment
-├── neuro_project_v2.py       # Feature engineering, CV, SHAP plots, artifact export
+├── neuro_project_v2.py       # Feature engineering, CV, EDA/SHAP plots, artifact export
 ├── mental-state.csv          # Bundled engineered feature table
 ├── models/                   # Exported XGBoost model, scaler, and model_meta.json
-├── output/                   # Pre-generated EDA, model comparison, and SHAP plots
+├── output/                   # Clinical EDA, CV comparison, and SHAP plots (01–06)
 ├── tests/                    # 45 unittest specs
 └── docs/                     # Screenshots and Echidna monochrome assets
 ```

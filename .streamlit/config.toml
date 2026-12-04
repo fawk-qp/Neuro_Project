@@ -1,7 +1,47 @@
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
-primaryColor = "#20BEFF"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F8F9FA"
-textColor = "#1A1A1A"
+primaryColor = "#0D7A8A"
+backgroundColor = "#F4F7FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+linkColor = "#0F6CBD"
+codeTextColor = "#0F172A"
+codeBackgroundColor = "#EDF2F7"
 font = "sans serif"
+headingFont = "sans serif"
+codeFont = "monospace"
+borderColor = "#D8E1EC"
+dataframeBorderColor = "#D8E1EC"
+dataframeHeaderBackgroundColor = "#EDF2F7"
+baseRadius = "4px"
+buttonRadius = "4px"
+showWidgetBorder = true
+showSidebarBorder = true
+
+greenColor = "#0F766E"
+greenBackgroundColor = "#E6F4F1"
+greenTextColor = "#0F766E"
+orangeColor = "#B45309"
+orangeBackgroundColor = "#FEF3C7"
+orangeTextColor = "#B45309"
+redColor = "#B91C1C"
+redBackgroundColor = "#FEE2E2"
+redTextColor = "#B91C1C"
+blueColor = "#0F6CBD"
+grayColor = "#64748B"
+
+chartCategoricalColors = ["#1E3A5F", "#0D7A8A", "#0F6CBD", "#64748B", "#B45309", "#B91C1C"]
+chartSequentialColors = ["#F8FAFC", "#E6F4F1", "#CDEAE4", "#9ED5CB", "#6ABAB0", "#3D9D95", "#0D7A8A", "#145D76", "#1A4A6A", "#1E3A5F"]
+
+[theme.sidebar]
+font = "sans serif"
+backgroundColor = "#EDF2F7"
+secondaryBackgroundColor = "#FFFFFF"
+codeBackgroundColor = "#E2E8F0"
+textColor = "#0F172A"
+borderColor = "#D8E1EC"
+primaryColor = "#0D7A8A"
