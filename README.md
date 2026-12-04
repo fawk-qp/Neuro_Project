@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/fawk-qp/Neuro_Project/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0D1117&color=161B22" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Python-3.14-242933?style=flat-square&labelColor=0D1117&logo=python&logoColor=F2F4F8" alt="Python 3.14" />
-  <img src="https://img.shields.io/badge/XGBoost-98.06%25%20CV-242933?style=flat-square&labelColor=0D1117" alt="XGBoost 98.06% CV" />
-  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-161B22?style=flat-square&labelColor=0D1117&logo=fastapi&logoColor=F2F4F8" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Streamlit-1.49%2B-161B22?style=flat-square&labelColor=0D1117&logo=streamlit&logoColor=F2F4F8" alt="Streamlit" />
-  <img src="https://img.shields.io/badge/Tests-45%2F45%20Pass-242933?style=flat-square&labelColor=0D1117" alt="45/45 Tests Pass" />
-  <img src="https://img.shields.io/badge/License-MIT-161B22?style=flat-square&labelColor=0D1117" alt="MIT License" />
+  <a href="https://github.com/fawk-qp/Neuro_Project/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/fawk-qp/Neuro_Project/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0B0E14&color=141A24" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/Python-3.14-141A24?style=flat-square&labelColor=0B0E14&logo=python&logoColor=F2F4F8" alt="Python 3.14" />
+  <img src="https://img.shields.io/badge/XGBoost-98.06%25%20CV-141A24?style=flat-square&labelColor=0B0E14" alt="XGBoost 98.06% CV" />
+  <img src="https://img.shields.io/badge/FastAPI-0.100%2B-141A24?style=flat-square&labelColor=0B0E14&logo=fastapi&logoColor=F2F4F8" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Streamlit-1.49%2B-141A24?style=flat-square&labelColor=0B0E14&logo=streamlit&logoColor=F2F4F8" alt="Streamlit" />
+  <img src="https://img.shields.io/badge/Tests-45%2F45%20Pass-141A24?style=flat-square&labelColor=0B0E14" alt="45/45 Tests Pass" />
+  <img src="https://img.shields.io/badge/License-MIT-141A24?style=flat-square&labelColor=0B0E14" alt="MIT License" />
 </p>
 
 <p align="center">
